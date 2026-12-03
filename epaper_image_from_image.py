@@ -10,10 +10,14 @@ from image_prep import prepare_photo
 BASE_DIR = Path(__file__).resolve().parent
 img_folder = BASE_DIR / "static" / "images"
 
-def display_on_epaper(png_path, saturation=None):
+def display_on_epaper(png_path, saturation=None, przygotuj=None):
     """
-    Wyświetla zdjęcie na Inky Impression (auto-detekcja modelu),
-    wkadrowane w okno widoczne spod blendy ramki.
+    Wyświetla obraz na Inky Impression (auto-detekcja modelu),
+    wpasowany w okno widoczne spod blendy ramki.
+
+    `przygotuj` decyduje, jak obraz trafia w to okno. Domyślnie `prepare_photo`,
+    czyli kadrowanie „cover” dla zdjęć. Strony przepisów podstawiają tu
+    `prepare_recipe` – obracają stronę na sztorc, niczego nie obcinając.
     """
     if saturation is None:
         saturation = config.PHOTO_SATURATION
@@ -21,7 +25,7 @@ def display_on_epaper(png_path, saturation=None):
     inky = auto(ask_user=False, verbose=True)  # wykrywa Twój ekran
     inky.set_border(inky.BLACK)
 
-    image = prepare_photo(png_path, inky.resolution)
+    image = (przygotuj or prepare_photo)(png_path, inky.resolution)
 
     try:
         inky.set_image(image, saturation=saturation)

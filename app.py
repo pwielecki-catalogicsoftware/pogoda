@@ -2,13 +2,17 @@ from pathlib import Path
 import subprocess
 import sys
 
-from flask import Flask, jsonify, redirect, render_template, request, send_from_directory
+from flask import (
+    Flask, jsonify, redirect, render_template, request, send_from_directory, url_for
+)
 from PIL import Image
 from werkzeug.utils import secure_filename
 
 import config
 import display_schedule as ds
 import komenda
+import nadpisanie
+import przepisy
 
 app = Flask(__name__)
 
@@ -145,6 +149,8 @@ def zapisz_harmonogram():
     # zapisujemy to, co przeszło walidację – nie to, co przyszło z przeglądarki
     ustawienia["wlasny"] = ds._popraw_kroki(ustawienia["wlasny"]) or ds.USTAWIENIA_AWARYJNE["wlasny"]
     ds.zapisz_ustawienia(ustawienia)
+    # Przestawienie harmonogramu to prośba o inny ekran – przepis ustępuje.
+    nadpisanie.wyczysc()
     wywolaj_tick()
     return jsonify(stan_harmonogramu(ustawienia))
 
@@ -152,6 +158,7 @@ def zapisz_harmonogram():
 @app.route("/akcja/nastepny", methods=["POST"])
 def nastepny():
     """Skraca bieżący krok do zera – najbliższy takt przejdzie dalej."""
+    nadpisanie.wyczysc()
     ds.wymus_nastepny()
     wywolaj_tick()
     return jsonify(stan_harmonogramu())
@@ -168,6 +175,7 @@ def pokaz_pogode():
     indeks = ds.indeks_typu("prognoza")
     if indeks is None:
         return jsonify({"blad": "Bieżący harmonogram nie zawiera prognozy."}), 400
+    nadpisanie.wyczysc()
     ds.ustaw_krok(indeks)
     wywolaj_tick()
     return jsonify(stan_harmonogramu())
@@ -200,6 +208,74 @@ def pokaz():
     return jsonify(stan_harmonogramu())
 
 
+# ---------------------------------------------------------------- przepisy
+
+@app.route("/przepisy")
+def lista_przepisow():
+    """Spis przepisów rodzinnych – do wyboru strona, którą ramka ma pokazać."""
+    spis, ostrzezenie = przepisy.wczytaj_spis()
+    return render_template(
+        "przepisy.html",
+        zakladka="przepisy",
+        spis=spis,
+        jest_token=przepisy.dostepne(),
+        repo=config.PRZEPISY_REPO,
+        minuty=config.PRZEPIS_MINUTY,
+        trwa=nadpisanie.podsumowanie(),
+        komunikat=request.args.get("k", ""),
+        blad=request.args.get("b", "") or ostrzezenie,
+    )
+
+
+@app.route("/przepisy/przeslij", methods=["POST"])
+def przeslij_przepis():
+    """Wrzuca wybraną stronę na ramkę i zostawia ją tam na godzinę.
+
+    Serwis, jak wszędzie indziej, sam nie rysuje: pobiera obraz, zapisuje
+    nadpisanie i odpala takt, który zajmie się ekranem.
+    """
+    id_przepisu, _, numer = (request.form.get("strona") or "").strip().rpartition("#")
+    try:
+        nr = int(numer)
+    except ValueError:
+        return redirect(url_for("lista_przepisow", b="Nie wybrano strony."))
+
+    spis, _ = przepisy.wczytaj_spis()
+    przepis, strona = przepisy.znajdz_strone(spis, id_przepisu, nr)
+    if strona is None:
+        return redirect(
+            url_for("lista_przepisow", b="Nie ma takiej strony w spisie.")
+        )
+
+    try:
+        obraz = przepisy.pobierz_strone(strona)
+    except Exception as blad:
+        return redirect(
+            url_for("lista_przepisow", b=f"Nie udało się pobrać strony: {blad}")
+        )
+
+    nadpisanie.zapisz(obraz, przepisy.opis_strony(przepis, strona))
+    wywolaj_tick()
+    return redirect(url_for("lista_przepisow", k="przeslano"))
+
+
+@app.route("/przepisy/odswiez", methods=["POST"])
+def odswiez_przepisy():
+    """Ręczne pobranie spisu. Przy starcie Pi bywa jeszcze bez Wi-Fi."""
+    _, ostrzezenie = przepisy.wczytaj_spis(odswiez=True)
+    if ostrzezenie:
+        return redirect(url_for("lista_przepisow", b=ostrzezenie))
+    return redirect(url_for("lista_przepisow", k="odswiezono"))
+
+
+@app.route("/przepisy/odwolaj", methods=["POST"])
+def odwolaj_przepis():
+    """Zdejmuje przepis przed czasem – ramka wraca do swojego cyklu od razu."""
+    nadpisanie.wyczysc()
+    wywolaj_tick()
+    return redirect(url_for("lista_przepisow", k="odwolano"))
+
+
 @app.route("/stan")
 def stan():
     return jsonify(stan_harmonogramu())
@@ -211,15 +287,44 @@ def stan_harmonogramu(ustawienia=None):
     sekwencja = ds.rozwin(ds.aktywna_sekwencja(ustawienia))
     krok, indeks, _, _ = ds.co_teraz(ustawienia=ustawienia)
     biezacy = sekwencja[indeks % len(sekwencja)]
+    # Przepis nadpisuje ekran, więc pasek stanu ma mówić o nim, a nie o kroku,
+    # który przeleżał pod spodem i tak czy owak nie jest widoczny.
+    trwa = nadpisanie.podsumowanie()
     return {
-        "typ": biezacy["typ"],
+        "typ": "przepis" if trwa else biezacy["typ"],
         "indeks": indeks % len(sekwencja),
         "ile_krokow": len(sekwencja),
-        "sekund_do_zmiany": ds.sekund_do_zmiany(ustawienia),
+        "sekund_do_zmiany": (
+            trwa["zostalo_s"] if trwa else ds.sekund_do_zmiany(ustawienia)
+        ),
         "odswiezen": ds.odswiezen_na_dobe(ds.aktywna_sekwencja(ustawienia)),
         # ostatnia komenda z pilota: None, dopóki zegarek o nic nie poprosił
         "komenda": komenda.podsumowanie(),
+        # co nadpisuje ekran: None, gdy ramka chodzi swoim rytmem
+        "nadpisanie": trwa,
     }
+
+
+def wczytaj_spis_na_starcie():
+    """Jedyne automatyczne pobranie spisu przepisów – przy starcie serwisu.
+
+    Potem spis siedzi w pamięci procesu. Nie odpytujemy GitHuba przy każdym
+    wejściu na zakładkę: spis zmienia się wtedy, gdy ktoś wypchnie nowy eksport,
+    czyli raz na ruski rok, a nie co odświeżenie strony. Gdyby przy starcie nie
+    było jeszcze sieci, w zakładce czeka guzik „Odśwież spis”.
+
+    Cokolwiek by się tu nie stało, serwis ma wstać – zdjęcia i harmonogram
+    działają bez przepisów.
+    """
+    if not przepisy.dostepne():
+        app.logger.info("przepisy: brak tokenu w secret.py – zakładka nieczynna")
+        return
+    _, ostrzezenie = przepisy.wczytaj_spis()
+    if ostrzezenie:
+        app.logger.warning("przepisy: %s", ostrzezenie)
+
+
+wczytaj_spis_na_starcie()
 
 
 if __name__ == "__main__":

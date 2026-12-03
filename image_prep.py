@@ -9,12 +9,12 @@ from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 import config
 
 
-def prepare_photo(path, panel_size=None):
-    """Zwraca obraz w rozmiarze panelu, ze zdjęciem wkadrowanym w okno blendy.
+def okno_blendy(panel_size=None):
+    """Zwraca `(panel_size, (left, top), window)` – gdzie na panelu widać obraz.
 
-    Zdjęcie jest kadrowane metodą "cover": wypełnia całe widoczne okno, a nadmiar
-    zostaje obcięty – bez czarnych pasów i bez rozciągania proporcji. Obszar pod
-    blendą zostaje czarny, bo i tak go nie widać.
+    Wyliczenie siedzi osobno, bo korzystają z niego dwie drogi: zdjęcia
+    (kadrowane „cover”) i strony przepisów (obracane na sztorc). Offsety blendy
+    dobrano doświadczalnie na sprzęcie – patrz `BLEND_*` w `config.py`.
     """
     panel_size = tuple(panel_size or config.PANEL_SIZE)
     left, top = config.BLEND_LEFT, config.BLEND_TOP
@@ -31,6 +31,18 @@ def prepare_photo(path, panel_size=None):
         )
     else:
         window = config.VISIBLE_SIZE
+
+    return panel_size, (left, top), window
+
+
+def prepare_photo(path, panel_size=None):
+    """Zwraca obraz w rozmiarze panelu, ze zdjęciem wkadrowanym w okno blendy.
+
+    Zdjęcie jest kadrowane metodą "cover": wypełnia całe widoczne okno, a nadmiar
+    zostaje obcięty – bez czarnych pasów i bez rozciągania proporcji. Obszar pod
+    blendą zostaje czarny, bo i tak go nie widać.
+    """
+    panel_size, (left, top), window = okno_blendy(panel_size)
 
     image = Image.open(path)
 
@@ -58,17 +70,60 @@ def prepare_photo(path, panel_size=None):
     return canvas
 
 
+def prepare_recipe(path, panel_size=None):
+    """Zwraca obraz w rozmiarze panelu ze stroną przepisu postawioną na sztorc.
+
+    Przepis jest jedyną rzeczą, którą ramka pokazuje w pionie – normalnie
+    pracuje poziomo. Strona przyjeżdża z repozytorium przepisów już gotowa:
+    447 × 697 pikseli, czyli okno blendy przekręcone o ćwierć obrotu. Zostaje
+    ją tylko obrócić i wstawić na miejsce.
+
+    W odróżnieniu od zdjęć **niczego nie kadrujemy i nie wyostrzamy**: ucięty
+    wiersz przepisu to ucięty składnik, a unsharp na piśmie robi obwódki.
+    Tło jest białe, nie czarne – strona to biała kartka, więc gdyby blenda
+    odsłoniła skrawek panelu, nikt tego nie zauważy.
+    """
+    panel_size, (left, top), window = okno_blendy(panel_size)
+
+    image = Image.open(path)
+    image = image.convert("RGB")
+    # Dodatni kąt to w PIL obrót przeciwnie do ruchu wskazówek zegara.
+    image = image.rotate(config.PRZEPIS_OBROT, expand=True)
+
+    if image.size != tuple(window):
+        # Rozjazd rozmiarów: albo eksport po drugiej stronie zmienił format
+        # strony, albo ekran jest inny niż ten, na którym mierzono blendę.
+        # Wpisujemy całość w okno z zachowaniem proporcji – lepiej mniejsze
+        # pismo niż ucięty wiersz.
+        image = ImageOps.contain(image, window, method=Image.LANCZOS)
+
+    canvas = Image.new("RGB", panel_size, (255, 255, 255))
+    canvas.paste(
+        image,
+        (
+            left + (window[0] - image.size[0]) // 2,
+            top + (window[1] - image.size[1]) // 2,
+        ),
+    )
+    return canvas
+
+
 if __name__ == "__main__":
     import sys
     from pathlib import Path
 
-    if len(sys.argv) < 2:
-        print("Uzycie: python image_prep.py <zdjecie> [plik_wynikowy.png]")
+    argumenty = [a for a in sys.argv[1:] if not a.startswith("--")]
+    przepis = "--przepis" in sys.argv
+
+    if not argumenty:
+        print("Uzycie: python image_prep.py <obraz> [plik_wynikowy.png] [--przepis]")
+        print("  --przepis: strona przepisu obracana na sztorc, zamiast zdjecia")
         raise SystemExit(1)
 
-    source = Path(sys.argv[1])
-    target = Path(sys.argv[2]) if len(sys.argv) > 2 else source.with_name(
+    source = Path(argumenty[0])
+    target = Path(argumenty[1]) if len(argumenty) > 1 else source.with_name(
         f"{source.stem}_podglad.png"
     )
-    prepare_photo(source).save(target)
+    # Podglad dokladnie tego, co pojdzie na panel – na Pi nie ma jak tego obejrzec.
+    (prepare_recipe if przepis else prepare_photo)(source).save(target)
     print(f"Zapisano podglad: {target}")

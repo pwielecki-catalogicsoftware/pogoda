@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block tytul %}Ramka – przepisy{% endblock %}
+{% block style %}
+    .przepis { background: white; border: 1px solid #ddd; border-radius: 8px;
+               padding: 0.75rem 0.9rem; margin-bottom: 0.5rem; }
+    .przepis-tytul { font-weight: 600; }
+    .przepis-dzial { font-size: 0.8rem; color: #666; margin-top: 0.1rem; }
+    .strony { margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.1rem; }
+    .strona { display: flex; gap: 0.5rem; align-items: center; padding: 0.3rem 0.2rem;
+              border-radius: 6px; cursor: pointer; font-size: 0.95rem; }
+    .strona:hover { background: #f4f4f4; }
+    .podtytul { color: #666; }
+    .pasek { display: flex; gap: 0.5rem; align-items: center; position: sticky;
+             bottom: 0; background: #fff; padding: 0.75rem 0; border-top: 1px solid #ddd; }
+    .uwaga { font-size: 0.85rem; color: #666; }
+    .ok { color: #2a7; }
+    .zle { color: #c33; }
+{% endblock %}
+{% block tresc %}
+
+  {% if trwa %}
+  <div class="panel">
+    <div style="font-weight:600">Na ramce: {{ trwa.opis }}</div>
+    <div class="uwaga" style="margin-top:0.2rem">
+      {% if trwa.zostalo_s > 60 %}
+        Wraca do zwykłego cyklu za &lt;{{ (trwa.zostalo_s / 60) | round(0, 'ceil') | int }} min.
+      {% else %}
+        Wraca do zwykłego cyklu lada moment.
+      {% endif %}
+      {% if not trwa.narysowane %} Ramka właśnie rysuje – to trwa kilkadziesiąt sekund.{% endif %}
+    </div>
+    <form action="/przepisy/odwolaj" method="post" style="margin-top:0.6rem">
+      <button type="submit" class="wtorny">Zdejmij teraz</button>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if komunikat %}
+  <div class="panel ok">
+    {% if komunikat == 'przeslano' %}
+      Poleciało na ramkę. Odświeżenie e-papieru trwa kilkadziesiąt sekund.
+    {% elif komunikat == 'odwolano' %}
+      Zdjęte. Ramka wraca do swojego cyklu.
+    {% elif komunikat == 'odswiezono' %}
+      Spis pobrany na nowo.
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if blad %}
+  <div class="panel zle">{{ blad }}</div>
+  {% endif %}
+
+  {% if not jest_token %}
+  <div class="panel">
+    <p style="margin-top:0">
+      Zakładka potrzebuje tokenu do prywatnego repozytorium z przepisami.
+      Wpisz go w <code>secret.py</code> jako <code>GITHUB_TOKEN</code>
+      i uruchom serwis ponownie.
+    </p>
+    <p class="uwaga" style="margin-bottom:0">
+      Token zakłada się na GitHubie: Settings → Developer settings →
+      Fine-grained tokens. Dostęp tylko do repozytorium
+      <code>{{ repo }}</code>, uprawnienie Contents: Read-only.
+    </p>
+  </div>
+
+  {% elif not spis or not spis.przepisy %}
+  <div class="panel">
+    <p style="margin-top:0">Spisu przepisów nie udało się pobrać.</p>
+    <form action="/przepisy/odswiez" method="post">
+      <button type="submit">Pobierz spis</button>
+    </form>
+  </div>
+
+  {% else %}
+  <form action="/przepisy/przeslij" method="post">
+    {% for p in spis.przepisy %}
+    <div class="przepis">
+      <div class="przepis-tytul">{{ p.tytul }}</div>
+      <div class="przepis-dzial">{{ p.dzial }}</div>
+      <div class="strony">
+        {% for s in p.strony %}
+        <label class="strona">
+          <input type="radio" name="strona" value="{{ p.id }}#{{ s.nr }}" required>
+          {% if p.strony | length > 1 %}
+            <span>strona {{ s.nr }}</span>
+            {% if s.podtytul %}<span class="podtytul">[{{ s.podtytul }}]</span>{% endif %}
+          {% else %}
+            <span>cały przepis</span>
+          {% endif %}
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+
+    <div class="pasek">
+      <button type="submit">Prześlij</button>
+      <span class="uwaga">
+        Zostanie na ekranie {{ minuty }} min, potem wraca zwykły cykl.
+        Przepis idzie w pionie – ramkę trzeba przekręcić.
+      </span>
+    </div>
+  </form>
+
+  <form action="/przepisy/odswiez" method="post" style="margin-top:0.5rem">
+    <button type="submit" class="wtorny">Odśwież spis</button>
+    <span class="uwaga" style="margin-left:0.5rem">
+      Spis pobiera się sam tylko przy starcie ramki.
+    </span>
+  </form>
+  {% endif %}
+
+{% endblock %}

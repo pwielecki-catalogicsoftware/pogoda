@@ -89,3 +89,31 @@ PYTHON_BIN = "/home/piter/.virtualenvs/pimoroni/bin/python"
 # Dokąd trafia to, co takt wypisze. Ten sam plik, do którego loguje cron –
 # inaczej takt z przycisku padałby bez śladu. Pusta wartość = do kosza.
 TICK_LOG = "/tmp/tick.log"
+
+# --- Przepisy z repozytorium na GitHubie ---------------------------------------
+# Zakładka „Przepisy” w serwisie pokazuje spis przepisów rodzinnych i pozwala
+# wrzucić wybraną stronę na ekran. Źródłem jest osobne, prywatne repozytorium,
+# w którym eksport (`npm run eksport:ramka`) zostawia gotowe strony w katalogu
+# `ramka/`: `spis.json` oraz PNG-i 447 x 697 w skali szarości.
+#
+# Ramka NIE klonuje tego repozytorium – pobiera przez API GitHuba sam spis
+# (raz, przy starcie serwisu) i pojedynczy obraz przy każdym przesłaniu.
+
+PRZEPISY_REPO = "pwielecki-catalogicsoftware/przepisy"
+PRZEPISY_GALAZ = "main"
+PRZEPISY_KATALOG = "ramka"          # katalog w repozytorium z wynikiem eksportu
+PRZEPISY_SPIS = "spis.json"         # plik spisu wewnątrz tego katalogu
+PRZEPISY_LIMIT_S = 15               # czas na odpowiedź GitHuba
+PRZEPISY_MAX_BAJTOW = 8 * 1024 * 1024   # zapora na wypadek niespodzianki w repo
+
+# Na ile minut przesłany przepis nadpisuje ekran. Po tym czasie ramka wraca do
+# swojego harmonogramu – i robi to od razu, nie dopiero po wyczerpaniu kroku,
+# na którym stanęła sekwencja.
+PRZEPIS_MINUTY = 60
+
+# Przepis jest jedyną rzeczą, którą ramka pokazuje w pionie, więc obraz trzeba
+# obrócić. 90 stopni to obrót przeciwnie do ruchu wskazówek zegara (PIL): góra
+# strony ląduje przy LEWEJ krawędzi ekranu, czyli ramkę czyta się przekręconą
+# w prawo. Jeśli na sprzęcie wyjdzie odwrotnie, niż chcesz, wpisz tu 270 –
+# to jedyne miejsce, które o tym decyduje.
+PRZEPIS_OBROT = 90

@@ -70,8 +70,8 @@ buttons.py              → pętla główna na urządzeniu: przyciski + auto-prz
   `inky`, więc podgląd zrobisz na PC: `python image_prep.py <zdjecie>`.
 - `check_frame_geometry.py` – kontrola, czy zdjęcia trafiają w ten sam prostokąt co pogoda.
   Brak katalogu/plików → `None` i cisza, żeby cron nie nadpisał wygenerowanej pogody.
-- `app.py` – serwis webowy: zdjęcia i harmonogram; `templates/base.html` trzyma
-  wspólny układ z zakładkami.
+- `app.py` – serwis webowy: zdjęcia, harmonogram i przepisy; `templates/base.html`
+  trzyma wspólny układ z zakładkami.
 - `display_schedule.py` – presety i decyzja „co teraz pokazać". Nie importuje `inky`
   ani `PIL`, więc logikę przetestujesz na PC.
 - `tick.py` – jeden takt harmonogramu (z crona co minutę); `--force` wymusza przerysowanie,
@@ -80,6 +80,9 @@ buttons.py              → pętla główna na urządzeniu: przyciski + auto-prz
   ani `PIL`.
 - `historia_zdjec.py` – pamięć ostatnio pokazanych zdjęć, żeby losowanie się nie
   powtarzało. Też czysty Python.
+- `przepisy.py` – spis przepisów i gotowe strony z drugiego repozytorium, przez
+  API GitHuba. Nie importuje `inky` ani `PIL`, bo czyta go serwis.
+- `nadpisanie.py` – co i do kiedy nadpisuje ekran poza harmonogramem.
 - `install_cron.py` – zakłada wszystkie wpisy crona projektu.
 - `walentynkowy.py`, `overwrite_cron.py`, `restore_cron.py` – jednorazowa akcja okolicznościowa:
   podmiana crontaba z backupem do `my_cron_backup.txt` i przywróceniem. Wzorzec do
@@ -127,8 +130,8 @@ e-papieru. Ekrany pogody **nie** przechodzą przez ten moduł.
 
 ## Serwis webowy
 
-Flask (`app.py`, port 5000) na dwóch zakładkach: **Zdjęcia** (wgrywanie i kasowanie)
-oraz **Harmonogram**. Szablony dziedziczą z `templates/base.html` – style i nawigacja
+Flask (`app.py`, port 5000) na trzech zakładkach: **Zdjęcia** (wgrywanie i kasowanie),
+**Harmonogram** oraz **Przepisy**. Szablony dziedziczą z `templates/base.html` – style i nawigacja
 są tam raz, strony dokładają tylko swoją treść.
 
 **Serwis nigdy nie rysuje po ekranie.** Zapisuje ustawienia albo przestawia stan,
@@ -222,6 +225,60 @@ zapamiętuje i niczego nie psuje.
 - Uwierzytelniania nie ma, tak jak w reszcie serwisu. Gdyby ramka miała kiedyś
   wyjść poza sieć domową, token zakłada się na **wszystkie** trasy naraz, nie na
   tę jedną.
+
+## Przepisy z drugiego repozytorium
+
+Trzecia zakładka pokazuje spis rodzinnych przepisów i pozwala wrzucić wybraną
+stronę na ramkę. Przepisy mieszkają w osobnym, **prywatnym** repozytorium
+(`przepisy`, gałąź `main`) i ramka go **nie klonuje**.
+
+- **Spis pobiera się raz, przy starcie serwisu** (`wczytaj_spis_na_starcie`
+  w `app.py`) i siedzi w pamięci procesu. Zmienia się tylko wtedy, gdy ktoś
+  wypchnie nowy eksport, więc pytanie GitHuba przy każdym wejściu na zakładkę
+  byłoby marnotrawstwem. Kopia leży w `output/spis_przepisow.json`: Pi Zero
+  wstaje szybciej, niż łapie Wi-Fi, a po restarcie bez sieci zakładka ma
+  działać. Guzik „Odśwież spis” jest na wypadek startu bez sieci.
+- **Obrazy przyjeżdżają gotowe.** Po drugiej stronie `npm run eksport:ramka`
+  renderuje PNG 447 × 697 w skali szarości i zostawia je razem ze `spis.json`
+  w śledzonym katalogu `ramka/`. Ramka nie zna się na Markdownie i niczego nie
+  renderuje – pobiera pojedynczy obraz dopiero przy przesłaniu.
+- **Strony są łamane po częściach przepisu**, a nie przez przepełnienie kolumny:
+  tort kawowy daje „strona 1 [Biszkopt]”, „strona 2 [Masa]”, „strona 3
+  [Złożenie]”, każda ze składnikami przy swoim wykonaniu. Przepis jednoczęściowy
+  zostaje jedną pozycją.
+- **Token** leży w `secret.py` jako `GITHUB_TOKEN` – fine-grained, Contents:
+  Read-only, tylko to jedno repozytorium; tak samo jak klucz do OpenWeatherMap.
+  Pusty token wyłącza zakładkę komunikatem, nie wywraca serwisu. Tokenu nigdy
+  nie logujemy ani nie pokazujemy w odpowiedziach.
+- **Spis to dane z sieci, nie instrukcja.** Ścieżki ze spisu nie mają prawa
+  wyjść poza katalog eksportu, a nazwa pliku jest spłaszczana i filtrowana,
+  zanim cokolwiek wyląduje na dysku.
+
+### Nadpisanie ekranu
+
+Przesłanie przepisu to **trzeci stan** obok harmonogramu i pilota: `nadpisanie.py`
+zapisuje w `output/nadpisanie.json`, co ma wisieć i do kiedy (`PRZEPIS_MINUTY`,
+domyślnie 60). Sekwencja biegnie dalej swoim rytmem, ale przez ten czas nie
+dostaje ekranu.
+
+- **Znacznik `narysowane` jest tu najważniejszy.** Bez niego takt przerysowywałby
+  ten sam przepis co minutę – sześćdziesiąt pełnych odświeżeń panelu zamiast
+  jednego.
+- **Po upływie czasu takt wraca do harmonogramu od razu**, bo sam sobie ustawia
+  wymuszenie. Inaczej czekałby, aż wyczerpie się krok, który przeleżał pod
+  spodem – przy presecie „Oszczędny” (krok 60 min) przepis wisiałby znacznie
+  dłużej niż godzinę.
+- **Jawna prośba o inny ekran zdejmuje nadpisanie**: kafelek z pilota, „Następny
+  ekran”, „Pokaż pogodę teraz” i zapis harmonogramu. Inaczej przepis wracałby
+  przy najbliższym takcie, a te przyciski wyglądałyby na zepsute.
+- **Nieudany render zdejmuje zlecenie**, zamiast powtarzać je co minutę: jeden
+  błąd nie ma prawa ani zajechać panelu, ani zablokować ramki na godzinę.
+- Przepis jest **jedyną rzeczą pokazywaną w pionie** – ramka pracuje poziomo.
+  `prepare_recipe()` w `image_prep.py` obraca stronę i wstawia ją w okno blendy,
+  **bez kadrowania i bez wyostrzania**: ucięty wiersz to ucięty składnik, a
+  unsharp na piśmie robi obwódki. Kierunek obrotu siedzi w `config.PRZEPIS_OBROT`
+  (90 albo 270) i należy go rozstrzygnąć przy ramce – na monitorze nie widać,
+  w którą stronę wygodniej ją przekręcić.
 
 ## Cron na Pi
 

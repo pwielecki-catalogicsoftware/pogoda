@@ -27,6 +27,7 @@ from pathlib import Path
 
 import display_schedule as ds
 import komenda
+import nadpisanie
 
 BASE_DIR = Path(__file__).resolve().parent
 LOCK_FILE = BASE_DIR / "output" / ".tick.lock"
@@ -108,6 +109,40 @@ def renderuj(typ):
     return False
 
 
+def rysuj_nadpisanie(dane):
+    """Wrzuca na ekran obraz spoza harmonogramu – dziś stronę przepisu.
+
+    Po narysowaniu zostawiamy znacznik `narysowane`, żeby kolejne takty nie
+    przerysowywały tego samego przez całą godzinę. Jedno przesłanie to jedno
+    odświeżenie panelu, nie sześćdziesiąt.
+    """
+    obraz = Path(dane.get("obraz", ""))
+    opis = dane.get("opis", "") or obraz.name
+
+    if not obraz.is_file():
+        log(f"nadpisanie: brak pliku {obraz} – zdejmuję")
+        nadpisanie.wyczysc()
+        return 0
+
+    log(f"nadpisanie: {opis}")
+    try:
+        # Ciężkie moduły dopiero tutaj – takt bez roboty ma się kończyć
+        # po ułamku sekundy.
+        from epaper_image_from_image import display_on_epaper
+        from image_prep import prepare_recipe
+
+        display_on_epaper(obraz, przygotuj=prepare_recipe)
+    except Exception as blad:
+        log(f"nadpisanie: render nie powiódł się: {blad}")
+        # Zdejmujemy zlecenie zamiast powtarzać je co minutę: nieudany render
+        # nie ma prawa ani zajechać panelu, ani zablokować ramki na godzinę.
+        nadpisanie.wyczysc()
+        return 0
+
+    nadpisanie.oznacz_narysowane()
+    return 0
+
+
 def argument(nazwa):
     """Wartość stojąca w argv za przełącznikiem, albo None."""
     try:
@@ -155,7 +190,25 @@ def main():
             return 0
 
         if pokaz:
+            # Pilot prosi wprost o co innego, więc nadpisanie ustępuje. Inaczej
+            # przepis wróciłby na ekran przy najbliższym takcie i zegarek
+            # wyglądałby na zepsuty.
+            nadpisanie.wyczysc()
             return pokaz_z_pilota(pokaz)
+
+        trwajace = nadpisanie.aktywne()
+        if trwajace:
+            if trwajace.get("narysowane"):
+                return 0  # wisi na ekranie i ma wisieć – nie dotykamy panelu
+            return rysuj_nadpisanie(trwajace)
+
+        if nadpisanie.wygaslo():
+            # Czas minął: sprzątamy i wracamy do harmonogramu od razu, zamiast
+            # czekać, aż wyczerpie się krok, który przeleżał pod spodem.
+            # Przy kroku dłuższym niż godzina przepis wisiałby dalej.
+            nadpisanie.wyczysc()
+            log("nadpisanie: czas minął – wracam do harmonogramu")
+            wymuszenie = True
 
         krok, indeks, sekwencja, powod = ds.co_teraz()
 
