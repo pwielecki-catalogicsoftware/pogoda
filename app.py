@@ -310,14 +310,14 @@ def wczytaj_spis_na_starcie():
 
     Potem spis siedzi w pamięci procesu. Nie odpytujemy GitHuba przy każdym
     wejściu na zakładkę: spis zmienia się wtedy, gdy ktoś wypchnie nowy eksport,
-    czyli raz na ruski rok, a nie co odświeżenie strony. Gdyby przy starcie nie
-    było jeszcze sieci, w zakładce czeka guzik „Odśwież spis”.
+    czyli rzadko, a nie przy każdym odświeżeniu strony. Gdyby przy starcie nie było
+    jeszcze sieci, w zakładce jest przycisk „Odśwież spis treści”.
 
-    Cokolwiek by się tu nie stało, serwis ma wstać – zdjęcia i harmonogram
+    Cokolwiek by się tu wydarzyło, serwis ma się uruchomić – zdjęcia i harmonogram
     działają bez przepisów.
     """
     if not przepisy.dostepne():
-        app.logger.info("przepisy: brak tokenu w secret.py – zakładka nieczynna")
+        app.logger.info("przepisy: brak tokenu w secret.py – zakładka nieaktywna")
         return
     _, ostrzezenie = przepisy.wczytaj_spis()
     if ostrzezenie:

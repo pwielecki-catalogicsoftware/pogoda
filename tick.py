@@ -120,7 +120,7 @@ def rysuj_nadpisanie(dane):
     opis = dane.get("opis", "") or obraz.name
 
     if not obraz.is_file():
-        log(f"nadpisanie: brak pliku {obraz} – zdejmuję")
+        log(f"nadpisanie: brak pliku {obraz} – usuwam zlecenie")
         nadpisanie.wyczysc()
         return 0
 
@@ -134,8 +134,8 @@ def rysuj_nadpisanie(dane):
         display_on_epaper(obraz, przygotuj=prepare_recipe)
     except Exception as blad:
         log(f"nadpisanie: render nie powiódł się: {blad}")
-        # Zdejmujemy zlecenie zamiast powtarzać je co minutę: nieudany render
-        # nie ma prawa ani zajechać panelu, ani zablokować ramki na godzinę.
+        # Usuwamy zlecenie zamiast powtarzać je co minutę: nieudany render
+        # nie ma prawa ani zużywać panelu, ani blokować ramki na godzinę.
         nadpisanie.wyczysc()
         return 0
 

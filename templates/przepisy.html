@@ -20,17 +20,17 @@
 
   {% if trwa %}
   <div class="panel">
-    <div style="font-weight:600">Na ramce: {{ trwa.opis }}</div>
+    <div style="font-weight:600">Na ekranie: {{ trwa.opis }}</div>
     <div class="uwaga" style="margin-top:0.2rem">
       {% if trwa.zostalo_s > 60 %}
-        Wraca do zwykłego cyklu za &lt;{{ (trwa.zostalo_s / 60) | round(0, 'ceil') | int }} min.
+        Powrót do zwykłego cyklu za &lt;{{ (trwa.zostalo_s / 60) | round(0, 'ceil') | int }} min.
       {% else %}
-        Wraca do zwykłego cyklu lada moment.
+        Powrót do zwykłego cyklu lada moment.
       {% endif %}
-      {% if not trwa.narysowane %} Ramka właśnie rysuje – to trwa kilkadziesiąt sekund.{% endif %}
+      {% if not trwa.narysowane %} Ramka odświeża ekran – trwa to kilkadziesiąt sekund.{% endif %}
     </div>
     <form action="/przepisy/odwolaj" method="post" style="margin-top:0.6rem">
-      <button type="submit" class="wtorny">Zdejmij teraz</button>
+      <button type="submit" class="wtorny">Przywróć zwykły cykl</button>
     </form>
   </div>
   {% endif %}
@@ -38,11 +38,11 @@
   {% if komunikat %}
   <div class="panel ok">
     {% if komunikat == 'przeslano' %}
-      Poleciało na ramkę. Odświeżenie e-papieru trwa kilkadziesiąt sekund.
+      Przesłano. Odświeżenie e-papieru trwa kilkadziesiąt sekund.
     {% elif komunikat == 'odwolano' %}
-      Zdjęte. Ramka wraca do swojego cyklu.
+      Usunięto z ekranu. Ramka wraca do zwykłego cyklu.
     {% elif komunikat == 'odswiezono' %}
-      Spis pobrany na nowo.
+      Spis treści pobrany ponownie.
     {% endif %}
   </div>
   {% endif %}
@@ -59,7 +59,7 @@
       i uruchom serwis ponownie.
     </p>
     <p class="uwaga" style="margin-bottom:0">
-      Token zakłada się na GitHubie: Settings → Developer settings →
+      Token tworzy się na GitHubie: Settings → Developer settings →
       Fine-grained tokens. Dostęp tylko do repozytorium
       <code>{{ repo }}</code>, uprawnienie Contents: Read-only.
     </p>
@@ -67,9 +67,9 @@
 
   {% elif not spis or not spis.przepisy %}
   <div class="panel">
-    <p style="margin-top:0">Spisu przepisów nie udało się pobrać.</p>
+    <p style="margin-top:0">Nie udało się pobrać spisu treści.</p>
     <form action="/przepisy/odswiez" method="post">
-      <button type="submit">Pobierz spis</button>
+      <button type="submit">Pobierz spis treści</button>
     </form>
   </div>
 
@@ -98,16 +98,16 @@
     <div class="pasek">
       <button type="submit">Prześlij</button>
       <span class="uwaga">
-        Zostanie na ekranie {{ minuty }} min, potem wraca zwykły cykl.
-        Przepis idzie w pionie – ramkę trzeba przekręcić.
+        Przepis pozostanie na ekranie przez {{ minuty }} min, potem wróci
+        zwykły cykl. Wyświetla się w pionie – ramkę trzeba obrócić.
       </span>
     </div>
   </form>
 
   <form action="/przepisy/odswiez" method="post" style="margin-top:0.5rem">
-    <button type="submit" class="wtorny">Odśwież spis</button>
+    <button type="submit" class="wtorny">Odśwież spis treści</button>
     <span class="uwaga" style="margin-left:0.5rem">
-      Spis pobiera się sam tylko przy starcie ramki.
+      Spis treści pobiera się automatycznie wyłącznie przy starcie ramki.
     </span>
   </form>
   {% endif %}

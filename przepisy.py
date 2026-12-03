@@ -8,8 +8,8 @@ których na Pi nie ma po co trzymać.
 
 Spis siedzi w pamięci procesu, a jego kopia leży w `output/spis_przepisow.json`.
 Kopia jest po to, żeby zakładka działała po restarcie przy padniętej sieci –
-Pi Zero wstaje szybciej, niż łapie Wi-Fi (z tego samego powodu `git_autopull.py`
-czeka na sieć do trzech minut).
+Pi Zero uruchamia się szybciej, niż nawiązuje połączenie z Wi-Fi – z tego samego
+powodu `git_autopull.py` czeka na sieć do trzech minut.
 
 Strony przyjeżdżają gotowe: PNG 447 × 697 w skali szarości, złamane po częściach
 przepisu. Robi je `npm run eksport:ramka` po stronie repozytorium przepisów –
@@ -65,7 +65,7 @@ def _sciezka_w_repo(wzgledna):
     """
     wzgledna = str(wzgledna).replace("\\", "/").lstrip("/")
     if not wzgledna or ".." in wzgledna.split("/"):
-        raise RuntimeError(f"podejrzana ścieżka w spisie: {wzgledna!r}")
+        raise RuntimeError(f"niedozwolona ścieżka w spisie: {wzgledna!r}")
     return f"{config.PRZEPISY_KATALOG}/{wzgledna}"
 
 
@@ -91,8 +91,8 @@ def _pobierz(sciezka):
     )
     if odpowiedz.status_code == 404:
         raise RuntimeError(
-            f"nie ma {sciezka} w {config.PRZEPISY_REPO} "
-            f"(gałąź {config.PRZEPISY_GALAZ}) – czy eksport jest wypchnięty?"
+            f"brak pliku {sciezka} w repozytorium {config.PRZEPISY_REPO} "
+            f"(gałąź {config.PRZEPISY_GALAZ}); czy eksport został wypchnięty?"
         )
     if odpowiedz.status_code in (401, 403):
         raise RuntimeError("GitHub odmówił dostępu – sprawdź token w secret.py")
@@ -100,7 +100,7 @@ def _pobierz(sciezka):
 
     tresc = odpowiedz.content
     if len(tresc) > config.PRZEPISY_MAX_BAJTOW:
-        raise RuntimeError(f"plik {sciezka} jest podejrzanie duży")
+        raise RuntimeError(f"plik {sciezka} przekracza dopuszczalny rozmiar")
     return tresc
 
 
@@ -108,12 +108,12 @@ def pobierz_spis():
     """Świeży spis z GitHuba. Sprawdzamy kształt, bo to dane z sieci."""
     spis = json.loads(_pobierz(_sciezka_w_repo(config.PRZEPISY_SPIS)).decode("utf-8"))
     if not isinstance(spis, dict) or not isinstance(spis.get("przepisy"), list):
-        raise RuntimeError("spis.json ma nieoczekiwany kształt")
+        raise RuntimeError("spis.json ma nieoczekiwaną strukturę")
     return spis
 
 
 def _zapisz_kopie(spis):
-    """Kopia na czarną godzinę. Nieudany zapis nie może zepsuć zakładki."""
+    """Kopia zapasowa. Nieudany zapis nie może zepsuć zakładki."""
     try:
         KOPIA_SPISU.parent.mkdir(parents=True, exist_ok=True)
         tymczasowy = KOPIA_SPISU.with_suffix(".json.tmp")
@@ -158,7 +158,7 @@ def wczytaj_spis(odswiez=False):
 
     if _spis is not None:
         # Odświeżenie się nie udało – lepszy spis sprzed chwili niż pusta strona.
-        return _spis, f"{_ostatni_blad}; zostaje poprzedni spis"
+        return _spis, f"{_ostatni_blad}; pozostaje poprzedni spis"
 
     kopia = _wczytaj_kopie()
     if kopia is not None:
