@@ -116,6 +116,9 @@ PYTHON_BIN = "/home/piter/.virtualenvs/pimoroni/bin/python"
 # inaczej takt z przycisku padałby bez śladu. Pusta wartość = do kosza.
 TICK_LOG = "/tmp/tick.log"
 
+# Po tylu sekundach bez taktu serwis ostrzega, że cron nie działa. Takt idzie co minutę.
+TAKT_MAX_CISZA_S = 300
+
 # --- Przepisy z repozytorium na GitHubie ---------------------------------------
 # Zakładka „Przepisy” w serwisie pokazuje spis przepisów rodzinnych i pozwala
 # wrzucić wybraną stronę na ekran. Źródłem jest osobne, prywatne repozytorium,

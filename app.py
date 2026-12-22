@@ -1,6 +1,7 @@
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 from flask import (
     Flask, jsonify, redirect, render_template, request, send_from_directory, url_for
@@ -70,6 +71,25 @@ def wywolaj_tick(argumenty=("--force",)):
         # Dziecko dostało własną kopię uchwytu – nasza jest już niepotrzebna.
         if log is not subprocess.DEVNULL:
             log.close()
+
+
+def takt_dziala():
+    """Czy tick.py odzywał się ostatnio. Każdy takt otwiera plik blokady do zapisu,
+    więc data pliku mówi, kiedy był ostatni.
+
+    Bez taktu ekranem rządzą stare wpisy crona: harmonogram nie działa, a przepis
+    znika po kilku minutach. Strona musi to powiedzieć, bo sama wygląda normalnie.
+    """
+    try:
+        cisza = time.time() - (BASE_DIR / "output" / ".tick.lock").stat().st_mtime
+    except OSError:
+        return False
+    return cisza < config.TAKT_MAX_CISZA_S
+
+
+@app.context_processor
+def wspolne_dla_stron():
+    return {"takt_dziala": takt_dziala()}
 
 
 # ---------------------------------------------------------------- zdjęcia
