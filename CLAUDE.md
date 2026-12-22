@@ -124,23 +124,13 @@ poprawny. „Naprawienie” tego odsunęłoby tło 13 px od dołu i zepsuło dzi
 Zdjęcia idą przez `image_prep.prepare_photo()`: kadr **„cover”** w okno blendy (bez
 czarnych pasów – użytkownik woli stracić skraj kadru niż oglądać letterbox), `draft()`
 przy dekodowaniu JPEG-a (6000×4000 to 72 MB bitmapy, a Pi Zero 2 W ma 512 MB RAM),
-`exif_transpose()`, przeliczenie profilu ICC na sRGB (iPhone zapisuje Display P3), LANCZOS
-i unsharp. Ekrany pogody **nie** przechodzą przez ten moduł.
+`exif_transpose()`, LANCZOS, unsharp i kontrast. Na tusze rozkłada je biblioteka
+(`inky.set_image()` z `PHOTO_SATURATION`). Ekrany pogody **nie** przechodzą przez ten moduł.
 
-Na tusze zdjęcie rozkłada `image_prep.rozloz_na_tusze()`, a nie biblioteka. `inky` liczy na
-kolorach dużo jaśniejszych i żywszych niż prawdziwe, więc zdjęcia wychodziły za jasne,
-z przepalonymi światłami i fioletowym nalotem na szarościach. Wynik ma tryb `P` i dokładnie
-sześć czystych kolorów – po tym `inky.set_image()` poznaje, że ma tylko przepisać numery
-tuszy.
-
-- Parametry (`TUSZE`, `PHOTO_GAMMA`) dobrano na 20 zdjęciach i trzech modelach panelu, ale
-  **w symulacji** – ostateczna ocena należy do oka przy ramce.
-- **Oceniaj ziarno, nie tylko średni kolor.** Pierwsza wersja (2026-12-22) wygrywała na błędzie
-  koloru, a na ramce raziła ziarnem. Nie wracaj do jej pomysłów: większej wagi barwy przy wyborze
-  tuszu, czarno-białych z samej czerni i bieli oraz podnoszenia czerni. Każdy z nich zastępuje
-  ciemne tusze jasnymi kropkami na czerni.
-- `python image_prep.py <zdjecie>` zapisuje podgląd w kolorach tuszy.
-- Przepisy i pogodę nadal rozkłada biblioteka.
+**Nie podmieniaj rozkładu na tusze na własny – próbowaliśmy 2026-12-22 i użytkownik wybrał
+dawny wygląd.** Rozkład na zmierzonych kolorach Spectra 6 (`3f7f1f3`, `79d611d`) wygrywał
+w symulacji, a przy ramce wypadał gorzej. Symulacja na monitorze nie przewiduje tu odbioru:
+zmiany w wyglądzie zdjęć oceniaj wyłącznie na panelu, na tym samym zdjęciu.
 
 ## Serwis webowy
 

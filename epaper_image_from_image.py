@@ -4,7 +4,7 @@ from inky.auto import auto
 
 import config
 import historia_zdjec
-from image_prep import prepare_photo, rozloz_na_tusze
+from image_prep import prepare_photo
 
 # Bazowy katalog skryptu — to zapewni poprawne działanie, gdy cron uruchamia skrypt
 BASE_DIR = Path(__file__).resolve().parent
@@ -26,9 +26,6 @@ def display_on_epaper(png_path, saturation=None, przygotuj=None):
     inky.set_border(inky.BLACK)
 
     image = (przygotuj or prepare_photo)(png_path, inky.resolution)
-    if przygotuj is None and type(inky).__module__.endswith("inky_e673"):
-        # Tylko Spectra 6 – na innym panelu numery tuszy znaczą co innego.
-        image = rozloz_na_tusze(image)
 
     try:
         inky.set_image(image, saturation=saturation)
