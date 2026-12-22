@@ -19,7 +19,7 @@ jeden krok naraz, nie budujemy integracji „na zapas”.
 ## Sprzęt
 
 - **Raspberry Pi Zero 2 W**, Raspberry Pi OS.
-- **Pimoroni Inky Impression** (7-kolorowy e-paper, 800×480) – biblioteka `inky.auto.auto()`.
+- **Pimoroni Inky Impression** (**Spectra 6**, 6 tuszy, 800×480, sterownik `inky_e673`) – biblioteka `inky.auto.auto()`.
   Rozdzielczość czytana z `inky.resolution`, nie zakładaj jej na sztywno poza domyślnym 800×480.
 - **4 przyciski** Inky na GPIO: `A=5` (poprzedni ekran), `B=6` (następny), `C=16` (wolny),
   `D=24` (długie 2 s = `sudo reboot`). Obsługa przez `gpiod` (edge detection, pull-up).
@@ -124,9 +124,19 @@ poprawny. „Naprawienie” tego odsunęłoby tło 13 px od dołu i zepsuło dzi
 Zdjęcia idą przez `image_prep.prepare_photo()`: kadr **„cover”** w okno blendy (bez
 czarnych pasów – użytkownik woli stracić skraj kadru niż oglądać letterbox), `draft()`
 przy dekodowaniu JPEG-a (6000×4000 to 72 MB bitmapy, a Pi Zero 2 W ma 512 MB RAM),
-`exif_transpose()`, LANCZOS, unsharp i kontrast. Parametry obróbki siedzą w `config.py`
-i **czekają na dobranie przy ramce** – na monitorze nie ocenisz, jak wypadają na palecie
-e-papieru. Ekrany pogody **nie** przechodzą przez ten moduł.
+`exif_transpose()`, przeliczenie profilu ICC na sRGB (iPhone zapisuje Display P3), LANCZOS
+i unsharp. Ekrany pogody **nie** przechodzą przez ten moduł.
+
+Na tusze zdjęcie rozkłada `image_prep.rozloz_na_tusze()`, a nie biblioteka. `inky` liczy na
+kolorach dużo jaśniejszych i żywszych niż prawdziwe, więc zdjęcia wychodziły za jasne,
+z przepalonymi światłami i fioletowym nalotem na szarościach. Wynik ma tryb `P` i dokładnie
+sześć czystych kolorów – po tym `inky.set_image()` poznaje, że ma tylko przepisać numery
+tuszy. Zdjęcia czarno-białe idą samą czernią i bielą.
+
+- Parametry (`TUSZE`, `PHOTO_GAMMA`, `PHOTO_WAGA_JASNOSCI`) dobrano na 20 zdjęciach
+  i trzech modelach panelu, ale **w symulacji** – ostateczna ocena należy do oka przy ramce.
+- `python image_prep.py <zdjecie>` zapisuje podgląd w kolorach tuszy.
+- Przepisy i pogodę nadal rozkłada biblioteka.
 
 ## Serwis webowy
 
@@ -305,6 +315,11 @@ dzieli 60.
 
 `buttons.py` **nie jest uruchamiany** – przyciski nie są obsługiwane i użytkownik chce
 sterować wszystkim przez serwis webowy. Kod zostaje uśpiony, nie rozwijaj go bez prośby.
+
+**Bez `install_cron.py` nic z tego nie działa, choć strona wygląda normalnie.** Od września do
+grudnia 2026 ramka miała stary crontab (`main.py` i `epaper_image_from_image.py` co 10 minut):
+harmonogram był ignorowany, a przepis znikał po kilku minutach. Dlatego serwis sprawdza wiek
+`output/.tick.lock` (`takt_dziala()` w `app.py`) i ostrzega na każdej zakładce, gdy takt milczy.
 
 Skrypty muszą więc same dbać o kontekst: ścieżki z `config.py`/`BASE_DIR` (nigdy względne
 do CWD), pełna ścieżka do interpretera z venva, `kill_previous_instances` przeciw
