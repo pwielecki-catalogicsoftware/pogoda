@@ -23,8 +23,23 @@ CZCIONKI = Path(config.BASE_DIR) / "static" / "fonts"
 CZARNY, BIALY, ZOLTY, CZERWONY, NIEBIESKI, ZIELONY = range(6)
 TUSZE = (0, 0, 0, 255, 255, 255, 255, 255, 0, 255, 0, 0, 0, 0, 255, 0, 255, 0)
 
-# Jak w taborze: kolej zielona, tramwaj czerwony, autobus czarny.
-KOLOR_RODZAJU = {"kolej": ZIELONY, "tramwaj": CZERWONY, "autobus": CZARNY}
+# Barwy WTP (`rozklad.BARWY`) przełożone na tusze: (tło, cyfry). Fioletu ramka nie
+# ma, więc zwykłe autobusy dostają szachownicę czerwonego z niebieskim.
+FIOLET = (CZERWONY, NIEBIESKI)
+TUSZE_TYPU = {
+    "tramwaj": (CZERWONY, BIALY),
+    "zwykla": (FIOLET, BIALY),
+    "przyspieszona": (CZERWONY, BIALY),
+    "strefowa": (ZIELONY, BIALY),
+    "lokalna": (NIEBIESKI, BIALY),
+    "nocna": (CZARNY, BIALY),
+    "S1": (CZERWONY, BIALY),
+    "S2": (NIEBIESKI, BIALY),
+    "S3": (ZOLTY, CZARNY),
+    "S4": (ZIELONY, BIALY),
+    "S40": (ZIELONY, BIALY),
+    "kolej": (ZIELONY, BIALY),
+}
 
 MARGINES = 16
 NAGLOWEK_H = 48
@@ -86,6 +101,18 @@ def dopisz_dalsze(rysuj, p, napisy, rozmiar, szerokosc):
         kursy.append(kurs)
         napisy = proba
     return rozklad.opis_kierunku(kursy), napisy
+
+
+def plytka(plotno, prostokat, tlo):
+    """Zaokrąglone tło pod numer. Dwa tusze w `tlo` mieszają się w szachownicę."""
+    x0, y0, x1, y1 = (int(v) for v in prostokat)
+    w, h = x1 - x0 + 1, y1 - y0 + 1
+    a, b = tlo if isinstance(tlo, tuple) else (tlo, tlo)
+    wzor = Image.frombytes("P", (w, h), bytes(
+        b if (i + j) % 2 else a for j in range(h) for i in range(w)))
+    maska = Image.new("1", (w, h))
+    ImageDraw.Draw(maska).rounded_rectangle((0, 0, w - 1, h - 1), 5, fill=1)
+    plotno.paste(wzor, (x0, y0), maska)
 
 
 def ramka(rysuj, x, y, napis, font, rozmiar):
@@ -159,7 +186,7 @@ def obraz(teraz=None, dane=None):
         sa_ostatnie |= any(n[4] in pozycja["ostatnie"] for n in napisy)
         sa_zjazdy |= any(n[4] in pozycja["zjazdy"] for n in napisy)
         x = lewa + kolumna * (szerokosc + ODSTEP_KOLUMN)
-        rysuj_pozycje(rysuj, pozycja, x, poczatek + y, x + szerokosc, h,
+        rysuj_pozycje(plotno, rysuj, pozycja, x, poczatek + y, x + szerokosc, h,
                       rozmiar, numer_w, napisy)
 
     # Objaśnienia tylko wtedy, gdy jest co objaśniać.
@@ -174,12 +201,12 @@ def obraz(teraz=None, dane=None):
     return plotno
 
 
-def rysuj_pozycje(rysuj, p, x, y, prawa, h, rozmiar, numer_w, napisy):
+def rysuj_pozycje(plotno, rysuj, p, x, y, prawa, h, rozmiar, numer_w, napisy):
     """Jedna linia: numer w kolorze, obok kierunek z przystankiem, pod nim godziny."""
-    rysuj.rounded_rectangle((x, y + 3, x + numer_w, y + h - 3), 5,
-                            fill=KOLOR_RODZAJU.get(p.get("rodzaj"), CZARNY))
+    tlo, cyfry = TUSZE_TYPU[p["typ"]]
+    plytka(plotno, (x, y + 3, x + numer_w, y + h - 3), tlo)
     rysuj.text((x + numer_w / 2, y + h / 2), p["linia"],
-               font=czcionka("ExtraBold", rozmiar * 1.1), fill=BIALY, anchor="mm")
+               font=czcionka("ExtraBold", rozmiar * 1.1), fill=cyfry, anchor="mm")
 
     tekst_x = x + numer_w + 8
     opis = czcionka("SemiBold", max(12, rozmiar * 0.84))

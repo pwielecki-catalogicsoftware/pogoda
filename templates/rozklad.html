@@ -4,7 +4,8 @@
     .linia { display: flex; gap: 0.7rem; align-items: baseline; background: white;
              border: 1px solid #ddd; border-radius: 8px; padding: 0.6rem 0.8rem;
              margin-bottom: 0.4rem; }
-    .numer { font-weight: 700; min-width: 2.6rem; }
+    .numer { font-weight: 700; min-width: 2.6rem; padding: 0.1rem 0.3rem;
+             border-radius: 4px; text-align: center; box-sizing: border-box; }
     .kierunek { font-weight: 600; }
     .czasy { margin-top: 0.15rem; }
     .uwaga { font-size: 0.85rem; color: #666; }
@@ -67,7 +68,7 @@
     <span class="ostatni">W ramce</span> ostatni kurs dnia. „z” – kurs do zajezdni.</p>
   {% for p in odjazdy %}
   <div class="linia">
-    <span class="numer">{{ p.linia }}</span>
+    <span class="numer" style="background:{{ barwy[p.typ][0] }};color:{{ barwy[p.typ][1] }}">{{ p.linia }}</span>
     <div>
       <div><span class="kierunek">{{ p.kierunek }}</span>
         <span class="uwaga">{{ p.przystanek }}</span></div>

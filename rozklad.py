@@ -21,6 +21,23 @@ import config
 
 PLIK = Path(config.ROZKLAD_PLIK)
 
+# Barwy typów linii w Warszawie, (tło, cyfry). Wzięte z kodu WarsawGTFS
+# (`load_json/routes.py`), bo miasto nie podaje ich w API.
+BARWY = {
+    "tramwaj": ("#B60000", "#FFFFFF"),
+    "zwykla": ("#880077", "#FFFFFF"),
+    "przyspieszona": ("#B60000", "#FFFFFF"),
+    "strefowa": ("#006800", "#FFFFFF"),
+    "lokalna": ("#000088", "#FFFFFF"),
+    "nocna": ("#000000", "#FFFFFF"),
+    "S1": ("#E84A4B", "#FFFFFF"),
+    "S2": ("#2E8EC8", "#FFFFFF"),
+    "S3": ("#FFAC01", "#000000"),
+    "S4": ("#2F7B20", "#FFFFFF"),
+    "S40": ("#70AD46", "#FFFFFF"),
+    "kolej": ("#009955", "#FFFFFF"),
+}
+
 
 def wczytaj():
     """Wyciąg albo None. Uszkodzony plik nie może wywrócić serwisu."""
@@ -84,6 +101,19 @@ def opis_kierunku(kursy):
     return " / ".join(k for k, _ in Counter(zwykle or kierunki).most_common())
 
 
+def typ_linii(linia):
+    """Klucz do `BARWY`. W Warszawie typ linii wynika z jej numeru."""
+    if linia in BARWY:
+        return linia                # SKM: każda linia ma własną barwę
+    if linia.isdigit():
+        if len(linia) < 3:
+            return "tramwaj"
+        return {"4": "przyspieszona", "5": "przyspieszona",
+                "7": "strefowa", "8": "strefowa"}.get(linia[0], "zwykla")
+    return {"S": "kolej", "N": "nocna", "E": "przyspieszona",
+            "L": "lokalna"}.get(linia[:1], "zwykla")
+
+
 def do_zajezdni(kierunek):
     return kierunek.startswith("Zajezdnia")
 
@@ -130,7 +160,7 @@ def odjazdy(teraz=None, okno=None, dane=None):
             wszystkie = moje + dalsze[pozycja["id"]]
             zwykle = {czas for czas, kierunek in wszystkie if not do_zajezdni(kierunek)}
             wynik.append({
-                **pozycja, "kursy": moje, "czasy": czasy,
+                **pozycja, "typ": typ_linii(pozycja["linia"]), "kursy": moje, "czasy": czasy,
                 "kierunek": opis_kierunku(moje),
                 "dalsze": dalsze[pozycja["id"]] if len(czasy) == 1 else [],
                 "zjazdy": {czas for czas, _ in wszystkie} - zwykle,

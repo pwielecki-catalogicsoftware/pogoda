@@ -313,6 +313,7 @@ def rozklad_jazdy():
         okno=config.ROZKLAD_OKNO_MINUTY,
         minuty=config.ROZKLAD_MINUTY,
         zrodlo=rozklad.o_danych(),
+        barwy=rozklad.BARWY,
         trwa=nadpisanie.podsumowanie(),
         komunikat=request.args.get("k", ""),
         blad=request.args.get("b", ""),

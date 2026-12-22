@@ -308,6 +308,9 @@ odjazdu w tym oknie nie pojawia się wcale.
   Przy godzinie mają „z”, a w opisie kierunku są tylko wtedy, gdy linia nie ma innych kursów.
 - **Jedyny odjazd w oknie dostaje następne**, tyle, ile wejdzie w ten sam wiersz tym samym
   pismem (`dopisz_dalsze`) – układ liczy się wcześniej i nie ma prawa się zmienić.
+- **Numery mają barwy typów linii WTP** (`rozklad.BARWY`, z kodu WarsawGTFS; `typ_linii`
+  czyta typ z numeru). Na panelu zastępują je tusze (`TUSZE_TYPU`): fiolet zwykłych
+  autobusów to szachownica czerwonego z niebieskim, a S4 i S40 są tak samo zielone.
 - **Ostatni kurs dnia kursowania jest w ramce**, z objaśnieniem w nagłówku, gdy jest na ekranie.
 - **Jedna linia miewa kilka pętli**, więc napis z kierunkiem składa się z kursów, które
   naprawdę są w oknie, a nie z najczęstszego kierunku w ciągu dnia.
