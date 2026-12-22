@@ -135,13 +135,16 @@ ROZKLAD_POCZATEK_DNIA = 3
 
 # Słupki, z których pokazujemy odjazdy – z każdego wszystkie linie. Przystanek
 # przy ulicy ma osobny słupek na każdy kierunek, więc to wybór słupka decyduje,
-# dokąd jadą pokazane linie. Peron SKM jest wspólny, stąd `pomin`: kierunki,
-# których nie chcemy (tu wszystko, co jedzie ze Służewca na południe).
+# dokąd jadą pokazane linie. `pomin` odsiewa kierunki, których nie chcemy: peron
+# SKM jest wspólny, więc wypada wszystko, co jedzie na południe, a z tramwajów
+# zjazdy na Mokotów, bo nie docierają do centrum. Pozostałe zjazdy zostają –
+# wieczorem to one są ostatnimi kursami przez śródmieście.
 # Numery podaje `rozklad_pobierz.py --szukaj <nazwa przystanku>`.
 ROZKLAD_SLUPKI = [
     {"nazwa": "Służewiec", "zespol": "3901", "slupek": "80",
      "pomin": ("Warszawa Lotnisko Chopina", "Piaseczno")},
-    {"nazwa": "Wynalazek", "zespol": "3251", "slupek": "01"},       # tramwaje, centrum
+    {"nazwa": "Wynalazek", "zespol": "3251", "slupek": "01",         # tramwaje, centrum
+     "pomin": ("Zajezdnia Mokotów",)},
     {"nazwa": "Postępu", "zespol": "3250", "slupek": "02"},         # autobusy, centrum
     {"nazwa": "Wynalazek", "zespol": "3251", "slupek": "03"},       # autobusy, południe
     {"nazwa": "Komputerowa", "zespol": "3383", "slupek": "01"},     # 317, Wilanów

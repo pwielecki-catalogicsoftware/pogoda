@@ -73,12 +73,33 @@ def o_danych():
             "do": max(dane["odjazdy"], default="")}
 
 
+def opis_kierunku(kursy):
+    """Pętle, do których jadą te kursy, od najczęstszej: „Winnica / Metro Marymont”.
+
+    Zajezdnia trafia do opisu tylko wtedy, gdy innych kursów nie ma – poza tym
+    zjazdy są oznaczone przy samych godzinach.
+    """
+    kierunki = [k for _, k in kursy]
+    zwykle = [k for k in kierunki if not do_zajezdni(k)]
+    return " / ".join(k for k, _ in Counter(zwykle or kierunki).most_common())
+
+
+def do_zajezdni(kierunek):
+    return kierunek.startswith("Zajezdnia")
+
+
 def odjazdy(teraz=None, okno=None, dane=None):
     """Lista pozycji z odjazdami w oknie, w kolejności z wyciągu.
 
-    Każda pozycja to linia z jednego słupka, z listą `czasy` (datetime). Linia
-    bez odjazdu w oknie nie pojawia się wcale. Pole `kierunek` składa się
-    z pętli, do których jadą właśnie te kursy – ta sama linia miewa ich kilka.
+    Każda pozycja to linia z jednego słupka. Linia bez odjazdu w oknie nie pojawia
+    się wcale. Do pól z wyciągu dochodzą:
+
+    - `kursy` – odjazdy w oknie jako `(datetime, kierunek)`, a `czasy` to same godziny;
+    - `kierunek` – opis złożony z tych kursów, bo ta sama linia miewa kilka pętli;
+    - `dalsze` – gdy w oknie jest tylko jeden odjazd: następne, do końca dnia
+      kursowania. Ile z nich pokazać, decyduje widok, bo on zna wolne miejsce;
+    - `zjazdy` – godziny (także z `dalsze`), o których jedzie się tylko do zajezdni;
+    - `ostatnie` – godziny ostatnich kursów dnia kursowania (dwie tylko na styku dni).
     """
     teraz = (teraz or datetime.now()).replace(second=0, microsecond=0)
     koniec = teraz + timedelta(minutes=okno or config.ROZKLAD_OKNO_MINUTY)
@@ -86,24 +107,36 @@ def odjazdy(teraz=None, okno=None, dane=None):
     if not dane:
         return []
 
-    czasy, kierunki = {}, {}
+    kursy, dalsze, ostatnie = {}, {}, {}
     # Okno zaczęte przed północą sięga do jutra, zaczęte po niej – do wczoraj.
     for dzien in (teraz.date() - timedelta(days=1), teraz.date(),
                   teraz.date() + timedelta(days=1)):
         polnoc = datetime.combine(dzien, time())
         for id_pozycji, dokad in dane["odjazdy"].get(dzien.isoformat(), {}).items():
-            for kierunek, minuty in dokad.items():
-                for minuta in minuty:
-                    kiedy = polnoc + timedelta(minutes=minuta)
-                    if teraz <= kiedy <= koniec:
-                        czasy.setdefault(id_pozycji, set()).add(kiedy)
-                        kierunki.setdefault(id_pozycji, Counter())[kierunek] += 1
+            dnia = sorted((polnoc + timedelta(minutes=m), kierunek)
+                          for kierunek, minuty in dokad.items() for m in minuty)
+            w_oknie = [k for k in dnia if teraz <= k[0] <= koniec]
+            if w_oknie:
+                kursy.setdefault(id_pozycji, []).extend(w_oknie)
+                # Dzień, do którego należy ostatni kurs w oknie, wygrywa.
+                dalsze[id_pozycji] = [k for k in dnia if k[0] > koniec]
+                ostatnie.setdefault(id_pozycji, set()).add(dnia[-1][0])
 
-    return [
-        {**pozycja, "czasy": sorted(czasy[pozycja["id"]]),
-         "kierunek": " / ".join(k for k, _ in kierunki[pozycja["id"]].most_common())}
-        for pozycja in dane.get("pozycje", []) if pozycja["id"] in czasy
-    ]
+    wynik = []
+    for pozycja in dane.get("pozycje", []):
+        moje = kursy.get(pozycja["id"])
+        if moje:
+            czasy = sorted({czas for czas, _ in moje})
+            wszystkie = moje + dalsze[pozycja["id"]]
+            zwykle = {czas for czas, kierunek in wszystkie if not do_zajezdni(kierunek)}
+            wynik.append({
+                **pozycja, "kursy": moje, "czasy": czasy,
+                "kierunek": opis_kierunku(moje),
+                "dalsze": dalsze[pozycja["id"]] if len(czasy) == 1 else [],
+                "zjazdy": {czas for czas, _ in wszystkie} - zwykle,
+                "ostatnie": ostatnie[pozycja["id"]],
+            })
+    return wynik
 
 
 if __name__ == "__main__":

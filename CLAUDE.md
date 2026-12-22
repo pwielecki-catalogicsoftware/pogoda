@@ -303,7 +303,12 @@ odjazdu w tym oknie nie pojawia się wcale.
   dnia poprzedniego, dlatego wczorajszy dzień zostaje w wyciągu.
 - **Kierunek wybiera się słupkiem** w `config.ROZKLAD_SLUPKI`; peron SKM jest wspólny,
   więc tam działa `pomin`. Słupki i linie wypisuje `rozklad_pobierz.py --szukaj <nazwa>`.
-  Zjazdy do zajezdni („R3(M)”, „Zajezdnia…”) są pomijane.
+- **Zjazdy do zajezdni zostają**, poza Mokotowem (nie dojeżdża do centrum). Bez nich
+  „ostatni kurs” byłby nieprawdą: „18” po ostatnim zwykłym ma jeszcze zjazd na Annopol.
+  Przy godzinie mają „z”, a w opisie kierunku są tylko wtedy, gdy linia nie ma innych kursów.
+- **Jedyny odjazd w oknie dostaje następne**, tyle, ile wejdzie w ten sam wiersz tym samym
+  pismem (`dopisz_dalsze`) – układ liczy się wcześniej i nie ma prawa się zmienić.
+- **Ostatni kurs dnia kursowania jest w ramce**, z objaśnieniem w nagłówku, gdy jest na ekranie.
 - **Jedna linia miewa kilka pętli**, więc napis z kierunkiem składa się z kursów, które
   naprawdę są w oknie, a nie z najczęstszego kierunku w ciągu dnia.
 - **Obraz ma paletę dokładnie sześciu czystych tuszy** i idzie do sterownika w trybie `P`.

@@ -46,26 +46,53 @@ def przytnij(rysuj, tekst, font, szerokosc):
     return tekst.rstrip() + "…"
 
 
-def uloz_godziny(rysuj, czasy, rozmiar, szerokosc):
-    """Pełna godzina raz, potem same minuty: „14:52 57  15:04 11”.
+def uloz_godziny(rysuj, czasy, zjazdy, rozmiar, szerokosc):
+    """Pełna godzina raz, potem same minuty: „14:52 57  15:04 11z”.
+    Litera „z” to zjazd do zajezdni, jak w rozkładach na przystankach.
 
     Co się nie mieści, przechodzi do następnego wiersza – ucięty kurs byłby
-    kursem, o którym nikt się nie dowie. Zwraca `[(x, wiersz, napis, czcionka)]`.
+    kursem, o którym nikt się nie dowie. Zwraca `[(x, wiersz, napis, czcionka, czas)]`.
     """
     zwykla, gruba = czcionka("SemiBold", rozmiar), czcionka("ExtraBold", rozmiar)
     napisy, x, rzad, poprzednia = [], 0, 0, None
     for czas in czasy:
         nowa = czas.hour != poprzednia
         napis, font = (f"{czas:%H:%M}", gruba) if nowa else (f"{czas:%M}", zwykla)
+        if czas in zjazdy:
+            napis += "z"
         if napisy:
             x += rozmiar * (0.7 if nowa else 0.4)
         dlugosc = rysuj.textlength(napis, font=font)
         if x and x + dlugosc > szerokosc:
             x, rzad = 0, rzad + 1
-        napisy.append((x, rzad, napis, font))
+        napisy.append((x, rzad, napis, font, czas))
         x += dlugosc
         poprzednia = czas.hour
     return napisy
+
+
+def dopisz_dalsze(rysuj, p, napisy, rozmiar, szerokosc):
+    """Rzadka linia: za jedynym odjazdem w oknie dopisuje następne.
+
+    Tylko tyle, ile wejdzie w ten sam wiersz tym samym pismem – układ ekranu jest
+    już policzony i nie ma prawa się przez to zmienić. Zwraca `(kierunek, napisy)`.
+    """
+    kursy = list(p["kursy"])
+    for kurs in p["dalsze"]:
+        proba = uloz_godziny(rysuj, sorted({c for c, _ in kursy + [kurs]}),
+                             p["zjazdy"], rozmiar, szerokosc)
+        if proba[-1][1] > 0:
+            break
+        kursy.append(kurs)
+        napisy = proba
+    return rozklad.opis_kierunku(kursy), napisy
+
+
+def ramka(rysuj, x, y, napis, font, rozmiar):
+    """Obwódka wokół godziny – tak oznaczamy ostatni kurs dnia."""
+    rysuj.rounded_rectangle(
+        (x - 4, y - rozmiar * 0.5, x + rysuj.textlength(napis, font=font) + 3,
+         y + rozmiar * 0.5), 4, outline=CZARNY, width=2)
 
 
 def uloz(rysuj, pozycje, szerokosc, wysokosc, kolumn):
@@ -79,7 +106,8 @@ def uloz(rysuj, pozycje, szerokosc, wysokosc, kolumn):
         numer_w = max(rysuj.textlength(p["linia"], font=numer) for p in pozycje) + 12
         uklad, kolumna, y = [], 0, 0
         for p in pozycje:
-            napisy = uloz_godziny(rysuj, p["czasy"], rozmiar, szerokosc - numer_w - 8)
+            napisy = uloz_godziny(rysuj, p["czasy"], p["zjazdy"], rozmiar,
+                                  szerokosc - numer_w - 8)
             h = round(rozmiar * (2.2 + napisy[-1][1] * 1.05))
             if y and y + h > wysokosc:
                 kolumna, y = kolumna + 1, 0
@@ -123,10 +151,26 @@ def obraz(teraz=None, dane=None):
     szerokosc = (prawa - lewa - ODSTEP_KOLUMN * (kolumn - 1)) // kolumn
     rozmiar, numer_w, uklad = uloz(rysuj, pozycje, szerokosc, dol - poczatek - 4, kolumn)
 
+    sa_ostatnie = sa_zjazdy = False
     for pozycja, (kolumna, y, h, napisy) in zip(pozycje, uklad):
+        kierunek, napisy = dopisz_dalsze(rysuj, pozycja, napisy, rozmiar,
+                                         szerokosc - numer_w - 8)
+        pozycja = {**pozycja, "kierunek": kierunek}
+        sa_ostatnie |= any(n[4] in pozycja["ostatnie"] for n in napisy)
+        sa_zjazdy |= any(n[4] in pozycja["zjazdy"] for n in napisy)
         x = lewa + kolumna * (szerokosc + ODSTEP_KOLUMN)
         rysuj_pozycje(rysuj, pozycja, x, poczatek + y, x + szerokosc, h,
                       rozmiar, numer_w, napisy)
+
+    # Objaśnienia tylko wtedy, gdy jest co objaśniać.
+    font = czcionka("SemiBold", 16)
+    x = lewa + 150
+    if sa_ostatnie:
+        ramka(rysuj, x, srodek, "ostatni kurs", font, 20)
+        rysuj.text((x, srodek), "ostatni kurs", font=font, fill=CZARNY, anchor="lm")
+        x += rysuj.textlength("ostatni kurs", font=font) + 20
+    if sa_zjazdy:
+        rysuj.text((x, srodek), "z – do zajezdni", font=font, fill=CZARNY, anchor="lm")
     return plotno
 
 
@@ -146,9 +190,11 @@ def rysuj_pozycje(rysuj, p, x, y, prawa, h, rozmiar, numer_w, napisy):
     if rysuj.textlength(kierunek + "   " + p["przystanek"], font=opis) <= prawa - tekst_x:
         rysuj.text((prawa, gorny), p["przystanek"], font=opis, fill=CZARNY, anchor="rm")
 
-    for przesuniecie, rzad, napis, font in napisy:
-        rysuj.text((tekst_x + przesuniecie, y + rozmiar * (1.57 + rzad * 1.05)), napis,
-                   font=font, fill=CZARNY, anchor="lm")
+    for przesuniecie, rzad, napis, font, czas in napisy:
+        gdzie = (tekst_x + przesuniecie, y + rozmiar * (1.57 + rzad * 1.05))
+        if czas in p["ostatnie"]:
+            ramka(rysuj, *gdzie, napis, font, rozmiar)
+        rysuj.text(gdzie, napis, font=font, fill=CZARNY, anchor="lm")
 
 
 def narysuj(teraz=None, plik=None, dane=None):

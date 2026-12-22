@@ -35,7 +35,10 @@ ODJAZDY = "get_ztm_odjazdy_linii_z_przystanku"
 
 ZRODLO = "Zarząd Transportu Miejskiego, dane.um.warszawa.pl (CC BY)"
 CZAS = re.compile(r"(\d{1,2}):(\d{2})(?::\d{2})?$")
-ZAJEZDNIA = re.compile(r"R\d|Zajezdnia")     # „R3(M)” – tramwaj zjeżdża z trasy
+# Zjazdy tramwajów API opisuje symbolem zajezdni, który nic nie mówi pasażerowi.
+ZAJEZDNIE = {"R1(W)": "Zajezdnia Wola", "R2(P)": "Zajezdnia Praga",
+             "R3(M)": "Zajezdnia Mokotów", "R4(Z)": "Zajezdnia Żoliborz",
+             "R5(A)": "Zajezdnia Annopol"}
 RODZAJE = ("kolej", "tramwaj", "autobus")     # kolejność na ekranie
 
 
@@ -100,7 +103,8 @@ def pobierz_dzis():
         for linia in linie(zespol, nr):
             wedlug_kierunku = {}
             for minuta, kierunek in kursy(zespol, nr, linia):
-                if ZAJEZDNIA.match(kierunek) or kierunek in slupek.get("pomin", ()):
+                kierunek = ZAJEZDNIE.get(kierunek, kierunek)
+                if kierunek in slupek.get("pomin", ()):
                     continue
                 wedlug_kierunku.setdefault(kierunek, set()).add(minuta)
             if not wedlug_kierunku:

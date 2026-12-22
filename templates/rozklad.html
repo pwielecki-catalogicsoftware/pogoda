@@ -8,6 +8,7 @@
     .kierunek { font-weight: 600; }
     .czasy { margin-top: 0.15rem; }
     .uwaga { font-size: 0.85rem; color: #666; }
+    .ostatni { border: 1.5px solid #333; border-radius: 4px; padding: 0 0.25rem; }
     .ok { color: #2a7; }
     .zle { color: #c33; }
 {% endblock %}
@@ -62,14 +63,16 @@
     </span>
   </form>
 
-  <p class="uwaga">Odjazdy w ciągu najbliższych {{ okno }} minut:</p>
+  <p class="uwaga">Odjazdy w ciągu najbliższych {{ okno }} minut.
+    <span class="ostatni">W ramce</span> ostatni kurs dnia. „z” – kurs do zajezdni.</p>
   {% for p in odjazdy %}
   <div class="linia">
     <span class="numer">{{ p.linia }}</span>
     <div>
       <div><span class="kierunek">{{ p.kierunek }}</span>
         <span class="uwaga">{{ p.przystanek }}</span></div>
-      <div class="czasy">{% for c in p.czasy %}{{ c.strftime('%H:%M') }}{{ ' · ' if not loop.last }}{% endfor %}</div>
+      <div class="czasy">{% for c in p.czasy %}<span class="{{ 'ostatni' if c in p.ostatnie }}">{{ c.strftime('%H:%M') }}{{ 'z' if c in p.zjazdy }}</span>{{ ' · ' if not loop.last }}{% endfor %}</div>
+      {% if p.dalsze %}<div class="uwaga">później: {% for c, _ in p.dalsze[:5] %}<span class="{{ 'ostatni' if c in p.ostatnie }}">{{ c.strftime('%H:%M') }}{{ 'z' if c in p.zjazdy }}</span>{{ ' · ' if not loop.last }}{% endfor %}</div>{% endif %}
     </div>
   </div>
   {% else %}
