@@ -55,10 +55,36 @@ VISIBLE_SIZE = (
 # Pion centrujemy powyżej środka, bo twarze rzadko wypadają w połowie kadru.
 PHOTO_CENTERING = (0.5, 0.4)
 
-# Parametry dobrane na oko – do przetestowania na ramce i podkręcenia.
 PHOTO_UNSHARP = (1.2, 80, 3)     # promień, siła %, próg – po redukcji 6000 -> 800 px
-PHOTO_CONTRAST = 1.15            # 1.0 = bez zmian; paleta e-papieru spłaszcza kontrast
-PHOTO_SATURATION = 0.5           # przekazywane do inky.set_image()
+PHOTO_CONTRAST = 1.0             # 1.0 = bez zmian; tony ustawia rozloz_na_tusze()
+PHOTO_SATURATION = 0.5           # dla inky.set_image() – używane, gdy obraz rozkłada
+                                 # na kolory biblioteka (przepisy, inny panel)
+
+# Rzeczywiste kolory tuszy Spectra 6 względem bieli panelu (sRGB). Biblioteka inky
+# zakłada kolory dużo jaśniejsze i żywsze, przez co zdjęcia wychodziły za jasne,
+# z przepalonymi światłami. To średnia z trzech zestawów: palety SATURATED z inky
+# oraz dwóch palet Spectra 6 z projektu epdoptimize. Żaden nie jest laboratoryjny.
+# Kolejność jest wiążąca: czarny, biały, żółty, czerwony, niebieski, zielony.
+TUSZE = (
+    (25, 25, 28),
+    (255, 255, 255),
+    (255, 255, 71),
+    (196, 75, 75),
+    (67, 88, 179),
+    (78, 130, 91),
+)
+
+# Dyfuzja błędu liczy się na wartościach liniowych^(1/gamma). 1.0 = czysta fizyka
+# światła, 2.2 = zwykłe sRGB (jaśniej). Wyżej = jaśniejsze zdjęcie.
+PHOTO_GAMMA = 1.5
+
+# Ile waży jasność względem barwy przy wyborze tuszu (1.0 = po równo). Mniej = szarości
+# bez kolorowego nalotu, ale wyraźniejsze ziarno.
+PHOTO_WAGA_JASNOSCI = 0.35
+
+# Średnie odchylenie barwy (0–128), poniżej którego zdjęcie uznajemy za czarno-białe
+# i rysujemy wyłącznie czernią i bielą.
+PHOTO_PROG_CZARNO_BIALE = 1.2
 
 # Ile ostatnio pokazanych zdjęć omijamy przy losowaniu. Bez tego ta sama
 # fotografia potrafi wrócić na ekran zaraz po tym, jak z niego zeszła.

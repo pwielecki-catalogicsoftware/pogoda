@@ -4,7 +4,10 @@ Moduł celowo nie importuje `inky`, żeby dało się go uruchomić i obejrzeć w
 na zwykłym komputerze – patrz blok `__main__` na końcu pliku.
 """
 
-from PIL import Image, ImageEnhance, ImageFilter, ImageOps
+import io
+
+import numpy
+from PIL import Image, ImageCms, ImageEnhance, ImageFilter, ImageOps
 
 import config
 
@@ -35,6 +38,23 @@ def okno_blendy(panel_size=None):
     return panel_size, (left, top), window
 
 
+def do_srgb(image, profil):
+    """Przelicza zdjęcie na sRGB według wbudowanego profilu.
+
+    iPhone zapisuje zdjęcia w Display P3. Bez przeliczenia te same liczby czytane
+    jako sRGB dają kolory bledsze niż w oryginale. Uszkodzony profil ignorujemy.
+    """
+    if profil:
+        try:
+            return ImageCms.profileToProfile(
+                image, ImageCms.ImageCmsProfile(io.BytesIO(profil)),
+                ImageCms.createProfile("sRGB"), outputMode="RGB",
+            )
+        except (ImageCms.PyCMSError, OSError, ValueError):
+            pass
+    return image.convert("RGB")
+
+
 def prepare_photo(path, panel_size=None):
     """Zwraca obraz w rozmiarze panelu, ze zdjęciem wkadrowanym w okno blendy.
 
@@ -48,11 +68,13 @@ def prepare_photo(path, panel_size=None):
 
     # Każe libjpeg zdekodować JPEG od razu w zmniejszonej skali. Bez tego zdjęcie
     # 6000x4000 zajmuje 72 MB w pamięci, a Pi Zero 2 W ma jej 512 MB.
-    image.draft("RGB", window)
+    # Prosimy o dwukrotność okna, żeby właściwe zmniejszanie zrobił LANCZOS.
+    image.draft("RGB", (window[0] * 2, window[1] * 2))
+    profil = image.info.get("icc_profile")
 
     # Aparat zapisuje orientację w EXIF zamiast obracać piksele.
     image = ImageOps.exif_transpose(image)
-    image = image.convert("RGB")
+    image = do_srgb(image, profil)
 
     image = ImageOps.fit(
         image, window, method=Image.LANCZOS, centering=config.PHOTO_CENTERING
@@ -68,6 +90,62 @@ def prepare_photo(path, panel_size=None):
     canvas = Image.new("RGB", panel_size, (0, 0, 0))
     canvas.paste(image, (left, top))
     return canvas
+
+
+# Czyste kolory, po których inky.set_image() rozpoznaje tusze – kolejność jak w TUSZE.
+KOLORY_INKY = (0, 0, 0, 255, 255, 255, 255, 255, 0, 255, 0, 0, 0, 0, 255, 0, 255, 0)
+
+
+def _liniowo(srgb):
+    """sRGB 0–255 na natężenie światła 0–1."""
+    c = numpy.asarray(srgb, dtype="float32") / 255
+    return numpy.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def _do_dyfuzji(swiatlo):
+    """Światło na (jasność, Cb, Cr), z jasnością ściśniętą o PHOTO_WAGA_JASNOSCI.
+
+    Pillow wybiera tusz o najmniejszej odległości w podanych trzech kanałach.
+    Ściśnięta jasność sprawia, że o wyborze mocniej decyduje barwa, więc szarość
+    składa się z czerni i bieli, a nie z zieleni i niebieskiego.
+    """
+    x = swiatlo ** (1 / config.PHOTO_GAMMA)
+    y = x @ numpy.array([0.299, 0.587, 0.114], dtype="float32")
+    kanaly = numpy.stack([
+        127.5 + 255 * config.PHOTO_WAGA_JASNOSCI * (y - 0.5),
+        127.5 + 127.5 * (x[..., 2] - y) / 0.886,
+        127.5 + 127.5 * (x[..., 0] - y) / 0.701,
+    ], axis=-1)
+    return numpy.rint(kanaly.clip(0, 255)).astype("uint8")
+
+
+def czarno_biale(image):
+    barwa = numpy.asarray(image.resize((100, 60)).convert("YCbCr"), dtype="float32")
+    return numpy.abs(barwa[..., 1:] - 128).mean() < config.PHOTO_PROG_CZARNO_BIALE
+
+
+def rozloz_na_tusze(image):
+    """Rozkłada obraz RGB na sześć tuszy Spectra 6, gotowy dla inky.set_image().
+
+    Zastępuje rozkład z biblioteki, która liczy na wyidealizowanych kolorach.
+    Wynik ma tryb "P" i dokładnie sześć czystych kolorów, więc biblioteka tylko
+    przepisuje numery tuszy i niczego już nie rozprasza.
+    """
+    tusze = _liniowo(config.TUSZE)
+    czern = float(tusze[0].mean())
+    if czarno_biale(image):
+        tusze = tusze[:2]
+
+    # Czerń panelu nie jest zerem: ściskamy zakres, żeby cienie nie zlały się w plamę.
+    swiatlo = _liniowo(numpy.asarray(image.convert("RGB"))) * (1 - czern) + czern
+
+    paleta = Image.new("P", (1, 1))
+    paleta.putpalette(_do_dyfuzji(tusze).tobytes())
+    wynik = Image.fromarray(_do_dyfuzji(swiatlo)).quantize(
+        len(tusze), palette=paleta, dither=Image.Dither.FLOYDSTEINBERG
+    )
+    wynik.putpalette(KOLORY_INKY)
+    return wynik
 
 
 def prepare_recipe(path, panel_size=None):
@@ -125,5 +203,11 @@ if __name__ == "__main__":
         f"{source.stem}_podglad.png"
     )
     # Podglad dokladnie tego, co pojdzie na panel – na Pi nie ma jak tego obejrzec.
-    (prepare_recipe if przepis else prepare_photo)(source).save(target)
+    if przepis:
+        podglad = prepare_recipe(source)
+    else:
+        # Kolory tuszy zamiast czystych – tak zdjęcie wygląda na panelu.
+        podglad = rozloz_na_tusze(prepare_photo(source))
+        podglad.putpalette([k for tusz in config.TUSZE for k in tusz])
+    podglad.save(target)
     print(f"Zapisano podglad: {target}")
