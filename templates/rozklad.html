@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block tytul %}Ramka – rozkład jazdy{% endblock %}
+{% block style %}
+    .linia { display: flex; gap: 0.7rem; align-items: baseline; background: white;
+             border: 1px solid #ddd; border-radius: 8px; padding: 0.6rem 0.8rem;
+             margin-bottom: 0.4rem; }
+    .numer { font-weight: 700; min-width: 2.6rem; }
+    .kierunek { font-weight: 600; }
+    .czasy { margin-top: 0.15rem; }
+    .uwaga { font-size: 0.85rem; color: #666; }
+    .ok { color: #2a7; }
+    .zle { color: #c33; }
+{% endblock %}
+{% block tresc %}
+
+  {% if trwa and trwa.rodzaj == 'rozklad' %}
+  <div class="panel">
+    <div style="font-weight:600">Na ekranie: {{ trwa.opis }}</div>
+    <div class="uwaga" style="margin-top:0.2rem">
+      {% if trwa.zostalo_s > 60 %}
+        Powrót do zwykłego cyklu za &lt;{{ (trwa.zostalo_s / 60) | round(0, 'ceil') | int }} min.
+      {% else %}
+        Powrót do zwykłego cyklu lada moment.
+      {% endif %}
+      {% if not trwa.narysowane %} Ramka odświeża ekran – trwa to kilkadziesiąt sekund.{% endif %}
+    </div>
+    <form action="/rozklad/odwolaj" method="post" style="margin-top:0.6rem">
+      <button type="submit" class="wtorny">Przywróć zwykły cykl</button>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if komunikat %}
+  <div class="panel ok">
+    {% if komunikat == 'przeslano' %}
+      Przesłano. Odświeżenie e-papieru trwa kilkadziesiąt sekund.
+    {% elif komunikat == 'odwolano' %}
+      Usunięto z ekranu. Ramka wraca do zwykłego cyklu.
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if blad %}
+  <div class="panel zle">{{ blad }}</div>
+  {% endif %}
+
+  {% if not jest_klucz %}
+  <div class="panel">
+    Zakładka potrzebuje klucza do API miasta. Wpisz go w <code>secret.py</code>
+    jako <code>UM_API_KEY</code> i uruchom serwis ponownie.
+  </div>
+  {% elif odjazdy is none %}
+  <div class="panel">
+    Brak rozkładu na dziś. Ramka próbuje go pobrać co pół godziny; ręcznie:
+    <code>rozklad_pobierz.py</code>.
+  </div>
+  {% else %}
+  <form action="/rozklad/pokaz" method="post" class="panel">
+    <button type="submit">Pokaż na ramce</button>
+    <span class="uwaga" style="margin-left:0.5rem">
+      Rozkład pozostanie na ekranie przez {{ minuty }} min.
+    </span>
+  </form>
+
+  <p class="uwaga">Odjazdy w ciągu najbliższych {{ okno }} minut:</p>
+  {% for p in odjazdy %}
+  <div class="linia">
+    <span class="numer">{{ p.linia }}</span>
+    <div>
+      <div><span class="kierunek">{{ p.kierunek }}</span>
+        <span class="uwaga">{{ p.przystanek }}</span></div>
+      <div class="czasy">{% for c in p.czasy %}{{ c.strftime('%H:%M') }}{{ ' · ' if not loop.last }}{% endfor %}</div>
+    </div>
+  </div>
+  {% else %}
+  <div class="panel">W tym czasie nic nie odjeżdża.</div>
+  {% endfor %}
+  {% endif %}
+
+  {% if zrodlo %}
+  <p class="uwaga">Dane: {{ zrodlo.zrodlo }}. Pobrano {{ zrodlo.pobrano[:10] }},
+    obejmują dni do {{ zrodlo.do }}.</p>
+  {% endif %}
+
+{% endblock %}

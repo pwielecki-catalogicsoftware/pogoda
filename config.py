@@ -120,3 +120,34 @@ PRZEPIS_MINUTY = 60
 # w prawo. Jeśli na sprzęcie wyjdzie odwrotnie, niż chcesz, wpisz tu 270 –
 # to jedyne miejsce, które o tym decyduje.
 PRZEPIS_OBROT = 90
+
+# --- Rozkład jazdy ------------------------------------------------------------
+# Odjazdy z najbliższej okolicy, wyświetlane na żądanie z zegarka i ze strony.
+
+ROZKLAD_MINUTY = 30          # jak długo rozkład nadpisuje ekran
+ROZKLAD_OKNO_MINUTY = 60     # odjazdy w ciągu tylu minut od chwili wyświetlenia
+
+ROZKLAD_LIMIT_S = 15         # czas na odpowiedź API miasta
+
+# Do tej godziny obowiązuje jeszcze wczorajszy dzień kursowania (kursy 24:xx),
+# a nowego nie pobieramy, bo API mogłoby oddać stary.
+ROZKLAD_POCZATEK_DNIA = 3
+
+# Słupki, z których pokazujemy odjazdy – z każdego wszystkie linie. Przystanek
+# przy ulicy ma osobny słupek na każdy kierunek, więc to wybór słupka decyduje,
+# dokąd jadą pokazane linie. Peron SKM jest wspólny, stąd `pomin`: kierunki,
+# których nie chcemy (tu wszystko, co jedzie ze Służewca na południe).
+# Numery podaje `rozklad_pobierz.py --szukaj <nazwa przystanku>`.
+ROZKLAD_SLUPKI = [
+    {"nazwa": "Służewiec", "zespol": "3901", "slupek": "80",
+     "pomin": ("Warszawa Lotnisko Chopina", "Piaseczno")},
+    {"nazwa": "Wynalazek", "zespol": "3251", "slupek": "01"},       # tramwaje, centrum
+    {"nazwa": "Postępu", "zespol": "3250", "slupek": "02"},         # autobusy, centrum
+    {"nazwa": "Wynalazek", "zespol": "3251", "slupek": "03"},       # autobusy, południe
+    {"nazwa": "Komputerowa", "zespol": "3383", "slupek": "01"},     # 317, Wilanów
+    {"nazwa": "Komputerowa", "zespol": "3383", "slupek": "02"},     # 317, Al. Krakowska
+]
+
+# Gotowy wyciąg dla naszych przystanków – z niego rysuje się ekran, bez sieci.
+ROZKLAD_PLIK = f"{BASE_DIR}{os.sep}output{os.sep}rozklad.json"
+ROZKLAD_PNG = f"{BASE_DIR}{os.sep}output{os.sep}rozklad.png"

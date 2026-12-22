@@ -110,36 +110,68 @@ def renderuj(typ):
 
 
 def rysuj_nadpisanie(dane):
-    """Wrzuca na ekran obraz spoza harmonogramu – dziś stronę przepisu.
+    """Wrzuca na ekran obraz spoza harmonogramu: stronę przepisu albo rozkład jazdy.
 
     Po narysowaniu zostawiamy znacznik `narysowane`, żeby kolejne takty nie
-    przerysowywały tego samego przez całą godzinę. Jedno przesłanie to jedno
-    odświeżenie panelu, nie sześćdziesiąt.
+    przerysowywały tego samego do końca nadpisania. Jedno przesłanie to jedno
+    odświeżenie panelu, nie sześćdziesiąt. Zwraca, czy obraz trafił na ekran.
     """
     obraz = Path(dane.get("obraz", ""))
     opis = dane.get("opis", "") or obraz.name
+    rozklad_jazdy = dane.get("rodzaj") == nadpisanie.ROZKLAD
 
-    if not obraz.is_file():
+    if not rozklad_jazdy and not obraz.is_file():
         log(f"nadpisanie: brak pliku {obraz} – usuwam zlecenie")
         nadpisanie.wyczysc()
-        return 0
+        return False
 
     log(f"nadpisanie: {opis}")
     try:
         # Ciężkie moduły dopiero tutaj – takt bez roboty ma się kończyć
         # po ułamku sekundy.
         from epaper_image_from_image import display_on_epaper
-        from image_prep import prepare_recipe
 
-        display_on_epaper(obraz, przygotuj=prepare_recipe)
+        if rozklad_jazdy:
+            # Rysowany teraz, a nie przy zleceniu: godzina odjazdów liczy się
+            # od chwili wyświetlenia.
+            import rozklad_obraz
+
+            obraz = rozklad_obraz.narysuj()
+            przygotuj = rozklad_obraz.wczytaj_na_panel
+        else:
+            from image_prep import prepare_recipe as przygotuj
+
+        display_on_epaper(obraz, przygotuj=przygotuj)
     except Exception as blad:
         log(f"nadpisanie: render nie powiódł się: {blad}")
         # Usuwamy zlecenie zamiast powtarzać je co minutę: nieudany render
         # nie ma prawa ani zużywać panelu, ani blokować ramki na godzinę.
         nadpisanie.wyczysc()
-        return 0
+        return False
 
     nadpisanie.oznacz_narysowane()
+    return True
+
+
+def pokaz_rozklad():
+    """Rozkład jazdy zlecony z zegarka.
+
+    Inaczej niż prognoza i zdjęcie nie znika przy najbliższym kroku: wisi przez
+    `ROZKLAD_MINUTY`, tym samym mechanizmem co przepis.
+    """
+    import rozklad
+
+    if not rozklad.dostepny():
+        # Sprawdzamy, zanim ruszymy ekran – brak danych nie ma prawa zdjąć
+        # przepisu, który właśnie wisi.
+        log("pilot: brak danych rozkładu na dziś")
+        komenda.zapisz_wynik(komenda.BLAD, "brak danych rozkładu")
+        return 0
+
+    nadpisanie.zapisz_rozklad()
+    udalo_sie = rysuj_nadpisanie(nadpisanie.wczytaj())
+    komenda.zapisz_wynik(komenda.GOTOWE if udalo_sie else komenda.BLAD,
+                         "" if udalo_sie else "nie udało się narysować")
     return 0
 
 
@@ -189,6 +221,9 @@ def main():
                 komenda.zapisz_wynik(komenda.BLAD, blokada.powod)
             return 0
 
+        if pokaz == nadpisanie.ROZKLAD:
+            return pokaz_rozklad()
+
         if pokaz:
             # Pilot prosi wprost o co innego, więc nadpisanie ustępuje. Inaczej
             # przepis wróciłby na ekran przy najbliższym takcie i zegarek
@@ -200,7 +235,8 @@ def main():
         if trwajace:
             if trwajace.get("narysowane"):
                 return 0  # wisi na ekranie i ma wisieć – nie dotykamy panelu
-            return rysuj_nadpisanie(trwajace)
+            rysuj_nadpisanie(trwajace)
+            return 0
 
         if nadpisanie.wygaslo():
             # Czas minął: sprzątamy i wracamy do harmonogramu od razu, zamiast

@@ -34,6 +34,10 @@ MIN_MINUTY = 2
 # Typy kroków rozumiane przez tick.py
 TYPY = ("zdjecie", "prognoza")
 
+# O co może poprosić pilot. Rozkład jazdy jest tylko na żądanie, więc nie należy
+# do TYPY: krok harmonogramu z rozkładem nie przejdzie walidacji.
+TYPY_PILOTA = TYPY + ("rozklad",)
+
 PRESETY = {
     "glownie_zdjecia": {
         "nazwa": "Głównie zdjęcia",

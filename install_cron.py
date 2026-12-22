@@ -31,6 +31,8 @@ WPISY = [
      f"@reboot {PYTHON} {REPO_DIR / 'git_autopull.py'} >> /tmp/git_autopull.log 2>&1"),
     ("# takt harmonogramu – sam decyduje, czy jest co rysować",
      f"* * * * * {PYTHON} {REPO_DIR / 'tick.py'} >> /tmp/tick.log 2>&1"),
+    ("# rozkład jazdy – pobiera raz dziennie, kolejne próby tylko po niepowodzeniu",
+     f"7,37 * * * * {PYTHON} {REPO_DIR / 'rozklad_pobierz.py'} >> /tmp/rozklad.log 2>&1"),
 ]
 
 # Wpisy z poprzedniego układu – do usunięcia, bo ich zadanie przejął tick.py.

@@ -79,7 +79,7 @@ let opisKroku = "";
 
 const el = (id) => document.getElementById(id);
 const nazwaTypu = (t) =>
-  t === "zdjecie" ? "zdjęcie" : t === "przepis" ? "przepis" : "prognoza";
+  t === "zdjecie" ? "zdjęcie" : t === "przepis" ? "przepis" : t === "rozklad" ? "rozkład jazdy" : "prognoza";
 
 function komunikat(tekst, blad) {
   const k = el("komunikat");

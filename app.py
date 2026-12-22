@@ -14,6 +14,7 @@ import display_schedule as ds
 import komenda
 import nadpisanie
 import przepisy
+import rozklad
 
 app = Flask(__name__)
 
@@ -169,7 +170,7 @@ def zapisz_harmonogram():
     # zapisujemy to, co przeszło walidację – nie to, co przyszło z przeglądarki
     ustawienia["wlasny"] = ds._popraw_kroki(ustawienia["wlasny"]) or ds.USTAWIENIA_AWARYJNE["wlasny"]
     ds.zapisz_ustawienia(ustawienia)
-    # Przestawienie harmonogramu to prośba o inny ekran – przepis ustępuje.
+    # Przestawienie harmonogramu to prośba o inny ekran – nadpisanie ustępuje.
     nadpisanie.wyczysc()
     wywolaj_tick()
     return jsonify(stan_harmonogramu(ustawienia))
@@ -205,6 +206,9 @@ def pokaz_pogode():
 def pokaz():
     """Pilot (zegarek): pokaż to teraz, jeden raz.
 
+    Wyjątkiem jest rozkład jazdy, który zostaje na ekranie przez pół godziny –
+    tym zajmuje się takt, zlecenie wygląda tak samo.
+
     W odróżnieniu od /akcja/pogoda nie przestawia sekwencji. Rysujemy raz, a
     harmonogram odzyskuje ekran przy najbliższym takcie, który uzna bieżący krok
     za wyczerpany – pilot niczego nie zapamiętuje i niczego nie psuje.
@@ -213,7 +217,7 @@ def pokaz():
     zdąży zgasnąć. Wynik odczyta z /stan przy następnym wejściu na ekran ramki.
     """
     co = (request.get_json(silent=True) or {}).get("co")
-    if co not in ds.TYPY:
+    if co not in ds.TYPY_PILOTA:
         return jsonify({"blad": "Nieznany rodzaj widoku."}), 400
     if komenda.trwa():
         return jsonify({"blad": "Ramka właśnie rysuje."}), 409
@@ -296,6 +300,43 @@ def odwolaj_przepis():
     return redirect(url_for("lista_przepisow", k="odwolano"))
 
 
+# ---------------------------------------------------------------- rozkład jazdy
+
+@app.route("/rozklad")
+def rozklad_jazdy():
+    """Najbliższe odjazdy – na stronie i, na żądanie, na ramce."""
+    return render_template(
+        "rozklad.html",
+        zakladka="rozklad",
+        jest_klucz=bool(rozklad.klucz()),
+        odjazdy=rozklad.odjazdy() if rozklad.dostepny() else None,
+        okno=config.ROZKLAD_OKNO_MINUTY,
+        minuty=config.ROZKLAD_MINUTY,
+        zrodlo=rozklad.o_danych(),
+        trwa=nadpisanie.podsumowanie(),
+        komunikat=request.args.get("k", ""),
+        blad=request.args.get("b", ""),
+    )
+
+
+@app.route("/rozklad/pokaz", methods=["POST"])
+def pokaz_rozklad():
+    """Rozkład na ramkę na pół godziny. Rysuje takt, jak przy przepisach."""
+    if not rozklad.dostepny():
+        return redirect(url_for("rozklad_jazdy", b="Brak rozkładu na dziś."))
+    nadpisanie.zapisz_rozklad()
+    wywolaj_tick()
+    return redirect(url_for("rozklad_jazdy", k="przeslano"))
+
+
+@app.route("/rozklad/odwolaj", methods=["POST"])
+def odwolaj_rozklad():
+    """Zdejmuje rozkład przed czasem – ramka wraca do swojego cyklu od razu."""
+    nadpisanie.wyczysc()
+    wywolaj_tick()
+    return redirect(url_for("rozklad_jazdy", k="odwolano"))
+
+
 @app.route("/stan")
 def stan():
     return jsonify(stan_harmonogramu())
@@ -307,11 +348,11 @@ def stan_harmonogramu(ustawienia=None):
     sekwencja = ds.rozwin(ds.aktywna_sekwencja(ustawienia))
     krok, indeks, _, _ = ds.co_teraz(ustawienia=ustawienia)
     biezacy = sekwencja[indeks % len(sekwencja)]
-    # Przepis nadpisuje ekran, więc pasek stanu ma mówić o nim, a nie o kroku,
+    # Przepis albo rozkład nadpisuje ekran, więc pasek stanu ma mówić o nim, a nie o kroku,
     # który przeleżał pod spodem i tak czy owak nie jest widoczny.
     trwa = nadpisanie.podsumowanie()
     return {
-        "typ": "przepis" if trwa else biezacy["typ"],
+        "typ": trwa["rodzaj"] if trwa else biezacy["typ"],
         "indeks": indeks % len(sekwencja),
         "ile_krokow": len(sekwencja),
         "sekund_do_zmiany": (

@@ -83,6 +83,8 @@ buttons.py              → pętla główna na urządzeniu: przyciski + auto-prz
 - `przepisy.py` – spis przepisów i gotowe strony z drugiego repozytorium, przez
   API GitHuba. Nie importuje `inky` ani `PIL`, bo czyta go serwis.
 - `nadpisanie.py` – co i do kiedy nadpisuje ekran poza harmonogramem.
+- `rozklad.py` / `rozklad_pobierz.py` / `rozklad_obraz.py` – rozkład jazdy: odczyt
+  wyciągu, pobieranie z API miasta, rysowanie. Dwa pierwsze bez `inky` i `PIL`.
 - `install_cron.py` – zakłada wszystkie wpisy crona projektu.
 - `walentynkowy.py`, `overwrite_cron.py`, `restore_cron.py` – jednorazowa akcja okolicznościowa:
   podmiana crontaba z backupem do `my_cron_backup.txt` i przywróceniem. Wzorzec do
@@ -134,8 +136,8 @@ zmiany w wyglądzie zdjęć oceniaj wyłącznie na panelu, na tym samym zdjęciu
 
 ## Serwis webowy
 
-Flask (`app.py`, port 5000) na trzech zakładkach: **Zdjęcia** (wgrywanie i kasowanie),
-**Harmonogram** oraz **Przepisy**. Szablony dziedziczą z `templates/base.html` – style i nawigacja
+Flask (`app.py`, port 5000) na czterech zakładkach: **Zdjęcia** (wgrywanie i kasowanie),
+**Harmonogram**, **Przepisy** i **Rozkład**. Szablony dziedziczą z `templates/base.html` – style i nawigacja
 są tam raz, strony dokładają tylko swoją treść.
 
 **Serwis nigdy nie rysuje po ekranie.** Zapisuje ustawienia albo przestawia stan,
@@ -201,13 +203,13 @@ Dwie decyzje, które wyglądają na niedoróbki, a są celowe:
 
 ## Pilot – komendy z zegarka
 
-`watchPossibly` dostaje ekran „Ramka" z dwoma kafelkami: prognoza i zdjęcie.
-Naciśnięcie kafelka to **jednorazowe zlecenie renderu**, a nie przestawienie
-harmonogramu – sekwencja biegnie dalej nietknięta i odzyskuje ekran przy
+`watchPossibly` dostaje ekran „Ramka" z trzema kafelkami: prognoza, zdjęcie i rozkład jazdy.
+Rozkład zostaje na ekranie na pół godziny (niżej), a naciśnięcie pozostałych
+to **jednorazowe zlecenie renderu**, a nie przestawienie harmonogramu – sekwencja biegnie dalej nietknięta i odzyskuje ekran przy
 najbliższym takcie, który uzna bieżący krok za wyczerpany. Pilot niczego nie
 zapamiętuje i niczego nie psuje.
 
-- `POST /akcja/pokaz` z `{"co": "prognoza"|"zdjecie"}`: serwis zapisuje zlecenie
+- `POST /akcja/pokaz` z `{"co": "prognoza"|"zdjecie"|"rozklad"}`: serwis zapisuje zlecenie
   i odpala `tick.py --pokaz <typ>`. Odpowiada natychmiast – render trwa
   kilkadziesiąt sekund, a zegarek po kilkunastu i tak zasypia.
 - Kody: **200** z pełnym stanem, **400** nieznany rodzaj widoku, **409** ramka
@@ -260,9 +262,9 @@ stronę na ramkę. Przepisy mieszkają w osobnym, **prywatnym** repozytorium
 
 ### Nadpisanie ekranu
 
-Przesłanie przepisu to **trzeci stan** obok harmonogramu i pilota: `nadpisanie.py`
-zapisuje w `output/nadpisanie.json`, co ma wisieć i do kiedy (`PRZEPIS_MINUTY`,
-domyślnie 60). Sekwencja biegnie dalej swoim rytmem, ale przez ten czas nie
+Przesłanie przepisu albo rozkładu jazdy to **trzeci stan** obok harmonogramu
+i pilota: `nadpisanie.py` zapisuje w `output/nadpisanie.json`, co ma wisieć i do
+kiedy (`PRZEPIS_MINUTY` – 60, `ROZKLAD_MINUTY` – 30). Pole `rodzaj` mówi, co to jest. Sekwencja biegnie dalej swoim rytmem, ale przez ten czas nie
 dostaje ekranu.
 
 - **Znacznik `narysowane` jest tu najważniejszy.** Bez niego takt przerysowywałby
@@ -284,6 +286,30 @@ dostaje ekranu.
   (90 albo 270) i należy go rozstrzygnąć przy ramce – na monitorze nie widać,
   w którą stronę wygodniej ją przekręcić.
 
+## Rozkład jazdy
+
+Odjazdy z okolicy ul. Wynalazek, tylko na żądanie: z zakładki „Rozkład” albo z zegarka.
+Wiszą `ROZKLAD_MINUTY`, obejmują `ROZKLAD_OKNO_MINUTY` od chwili rysowania. Linia bez
+odjazdu w tym oknie nie pojawia się wcale.
+
+- **Źródło: portal https://dane.um.warszawa.pl**, `POST /api/action/<zasób>`, klucz
+  w nagłówku `Authorization`. W `secret.py` jako `UM_API_KEY`; pusty wyłącza zakładkę
+  komunikatem. **Stare API (`api.um.warszawa.pl`, `dbtimetable_get`) ma osobne klucze**
+  i tego nie przyjmie. Nowe obejmuje też SKM (Służewiec: zespół 3901, słupek 80).
+- **Pobieranie raz dziennie, rysowanie bez sieci.** Cron odpala `rozklad_pobierz.py` co
+  pół godziny, a skrypt kończy się od razu, gdy dzisiejszy dzień już ma. Wyciąg leży
+  w `output/rozklad.json`. API oddaje tylko bieżący dzień.
+- **Doba kursowania kończy się o `ROZKLAD_POCZATEK_DNIA` (3:00).** Kurs o 0:16 to 24:16
+  dnia poprzedniego, dlatego wczorajszy dzień zostaje w wyciągu.
+- **Kierunek wybiera się słupkiem** w `config.ROZKLAD_SLUPKI`; peron SKM jest wspólny,
+  więc tam działa `pomin`. Słupki i linie wypisuje `rozklad_pobierz.py --szukaj <nazwa>`.
+  Zjazdy do zajezdni („R3(M)”, „Zajezdnia…”) są pomijane.
+- **Jedna linia miewa kilka pętli**, więc napis z kierunkiem składa się z kursów, które
+  naprawdę są w oknie, a nie z najczęstszego kierunku w ciągu dnia.
+- **Obraz ma paletę dokładnie sześciu czystych tuszy** i idzie do sterownika w trybie `P`.
+  Tylko wtedy Inky go nie rozprasza i litery są ostre. Nie konwertuj go do RGB.
+- Rozkładu **nie da się wstawić do harmonogramu**: jest w `ds.TYPY_PILOTA`, nie w `ds.TYPY`.
+
 ## Cron na Pi
 
 Aplikacja nie jest demonem, ale cron **nie decyduje już o tym, co jest na ekranie** –
@@ -292,6 +318,7 @@ tylko tyka. Wpisy projektu żyją w jednym bloku między markerami i zakłada je
 wpisów spoza projektu):
 
 - `* * * * *` → `tick.py` – jeden takt harmonogramu,
+- `7,37 * * * *` → `rozklad_pobierz.py` (rozkład jazdy, log w `/tmp/rozklad.log`),
 - `@reboot` → `git_autopull.py` (aktualizacja repo po starcie).
 
 Takt sprawdza, czy bieżący krok sekwencji się wyczerpał. Jeśli nie, kończy się po ułamku
