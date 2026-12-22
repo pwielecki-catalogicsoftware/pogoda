@@ -131,10 +131,14 @@ Na tusze zdjęcie rozkłada `image_prep.rozloz_na_tusze()`, a nie biblioteka. `i
 kolorach dużo jaśniejszych i żywszych niż prawdziwe, więc zdjęcia wychodziły za jasne,
 z przepalonymi światłami i fioletowym nalotem na szarościach. Wynik ma tryb `P` i dokładnie
 sześć czystych kolorów – po tym `inky.set_image()` poznaje, że ma tylko przepisać numery
-tuszy. Zdjęcia czarno-białe idą samą czernią i bielą.
+tuszy.
 
-- Parametry (`TUSZE`, `PHOTO_GAMMA`, `PHOTO_WAGA_JASNOSCI`) dobrano na 20 zdjęciach
-  i trzech modelach panelu, ale **w symulacji** – ostateczna ocena należy do oka przy ramce.
+- Parametry (`TUSZE`, `PHOTO_GAMMA`) dobrano na 20 zdjęciach i trzech modelach panelu, ale
+  **w symulacji** – ostateczna ocena należy do oka przy ramce.
+- **Oceniaj ziarno, nie tylko średni kolor.** Pierwsza wersja (2026-12-22) wygrywała na błędzie
+  koloru, a na ramce raziła ziarnem. Nie wracaj do jej pomysłów: większej wagi barwy przy wyborze
+  tuszu, czarno-białych z samej czerni i bieli oraz podnoszenia czerni. Każdy z nich zastępuje
+  ciemne tusze jasnymi kropkami na czerni.
 - `python image_prep.py <zdjecie>` zapisuje podgląd w kolorach tuszy.
 - Przepisy i pogodę nadal rozkłada biblioteka.
 

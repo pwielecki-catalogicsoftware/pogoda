@@ -55,36 +55,30 @@ VISIBLE_SIZE = (
 # Pion centrujemy powyżej środka, bo twarze rzadko wypadają w połowie kadru.
 PHOTO_CENTERING = (0.5, 0.4)
 
-PHOTO_UNSHARP = (1.2, 80, 3)     # promień, siła %, próg – po redukcji 6000 -> 800 px
+PHOTO_UNSHARP = (1.2, 40, 3)     # promień, siła %, próg – po redukcji 6000 -> 800 px
 PHOTO_CONTRAST = 1.0             # 1.0 = bez zmian; tony ustawia rozloz_na_tusze()
 PHOTO_SATURATION = 0.5           # dla inky.set_image() – używane, gdy obraz rozkłada
                                  # na kolory biblioteka (przepisy, inny panel)
 
-# Rzeczywiste kolory tuszy Spectra 6 względem bieli panelu (sRGB). Biblioteka inky
-# zakłada kolory dużo jaśniejsze i żywsze, przez co zdjęcia wychodziły za jasne,
-# z przepalonymi światłami. To średnia z trzech zestawów: palety SATURATED z inky
-# oraz dwóch palet Spectra 6 z projektu epdoptimize. Żaden nie jest laboratoryjny.
+# Kolory tuszy Spectra 6 względem bieli panelu (sRGB), na których liczymy rozkład zdjęcia.
+# Biblioteka inky zakłada kolory dużo jaśniejsze i żywsze, przez co zdjęcia wychodziły za
+# jasne, z przepalonymi światłami. Tu jest w 80% średnia z trzech zestawów (SATURATED
+# z inky i dwie palety Spectra 6 z projektu epdoptimize), a w 20% czyste kolory – na samych
+# zmierzonych ciemna skóra zlewała się w czerwone plamy. Czerń celowo jest zerem:
+# podniesiona wysypuje w cieniach jasne kropki.
 # Kolejność jest wiążąca: czarny, biały, żółty, czerwony, niebieski, zielony.
 TUSZE = (
-    (25, 25, 28),
+    (0, 0, 0),
     (255, 255, 255),
-    (255, 255, 71),
-    (196, 75, 75),
-    (67, 88, 179),
-    (78, 130, 91),
+    (255, 255, 57),
+    (208, 60, 60),
+    (54, 70, 194),
+    (63, 155, 73),
 )
 
 # Dyfuzja błędu liczy się na wartościach liniowych^(1/gamma). 1.0 = czysta fizyka
-# światła, 2.2 = zwykłe sRGB (jaśniej). Wyżej = jaśniejsze zdjęcie.
+# światła, 2.2 = zwykłe sRGB. Wyżej = jaśniejsze zdjęcie.
 PHOTO_GAMMA = 1.5
-
-# Ile waży jasność względem barwy przy wyborze tuszu (1.0 = po równo). Mniej = szarości
-# bez kolorowego nalotu, ale wyraźniejsze ziarno.
-PHOTO_WAGA_JASNOSCI = 0.35
-
-# Średnie odchylenie barwy (0–128), poniżej którego zdjęcie uznajemy za czarno-białe
-# i rysujemy wyłącznie czernią i bielą.
-PHOTO_PROG_CZARNO_BIALE = 1.2
 
 # Ile ostatnio pokazanych zdjęć omijamy przy losowaniu. Bez tego ta sama
 # fotografia potrafi wrócić na ekran zaraz po tym, jak z niego zeszła.

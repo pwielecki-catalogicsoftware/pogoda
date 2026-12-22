@@ -102,26 +102,9 @@ def _liniowo(srgb):
     return numpy.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 
 
-def _do_dyfuzji(swiatlo):
-    """Światło na (jasność, Cb, Cr), z jasnością ściśniętą o PHOTO_WAGA_JASNOSCI.
-
-    Pillow wybiera tusz o najmniejszej odległości w podanych trzech kanałach.
-    Ściśnięta jasność sprawia, że o wyborze mocniej decyduje barwa, więc szarość
-    składa się z czerni i bieli, a nie z zieleni i niebieskiego.
-    """
-    x = swiatlo ** (1 / config.PHOTO_GAMMA)
-    y = x @ numpy.array([0.299, 0.587, 0.114], dtype="float32")
-    kanaly = numpy.stack([
-        127.5 + 255 * config.PHOTO_WAGA_JASNOSCI * (y - 0.5),
-        127.5 + 127.5 * (x[..., 2] - y) / 0.886,
-        127.5 + 127.5 * (x[..., 0] - y) / 0.701,
-    ], axis=-1)
-    return numpy.rint(kanaly.clip(0, 255)).astype("uint8")
-
-
-def czarno_biale(image):
-    barwa = numpy.asarray(image.resize((100, 60)).convert("YCbCr"), dtype="float32")
-    return numpy.abs(barwa[..., 1:] - 128).mean() < config.PHOTO_PROG_CZARNO_BIALE
+def _do_dyfuzji(srgb):
+    """Przelicza sRGB na przestrzeń, w której Pillow rozprasza błąd (PHOTO_GAMMA)."""
+    return numpy.rint(255 * _liniowo(srgb) ** (1 / config.PHOTO_GAMMA)).astype("uint8")
 
 
 def rozloz_na_tusze(image):
@@ -131,18 +114,10 @@ def rozloz_na_tusze(image):
     Wynik ma tryb "P" i dokładnie sześć czystych kolorów, więc biblioteka tylko
     przepisuje numery tuszy i niczego już nie rozprasza.
     """
-    tusze = _liniowo(config.TUSZE)
-    czern = float(tusze[0].mean())
-    if czarno_biale(image):
-        tusze = tusze[:2]
-
-    # Czerń panelu nie jest zerem: ściskamy zakres, żeby cienie nie zlały się w plamę.
-    swiatlo = _liniowo(numpy.asarray(image.convert("RGB"))) * (1 - czern) + czern
-
     paleta = Image.new("P", (1, 1))
-    paleta.putpalette(_do_dyfuzji(tusze).tobytes())
-    wynik = Image.fromarray(_do_dyfuzji(swiatlo)).quantize(
-        len(tusze), palette=paleta, dither=Image.Dither.FLOYDSTEINBERG
+    paleta.putpalette(_do_dyfuzji(config.TUSZE).tobytes())
+    wynik = Image.fromarray(_do_dyfuzji(image.convert("RGB"))).quantize(
+        len(config.TUSZE), palette=paleta, dither=Image.Dither.FLOYDSTEINBERG
     )
     wynik.putpalette(KOLORY_INKY)
     return wynik
